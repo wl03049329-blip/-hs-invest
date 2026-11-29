@@ -9,6 +9,20 @@ slices.push(["let radarV4CompactFrame=","function buildRadarV2Card(","29e3fee909
 module.exports=function(source){
  const old=cp.execFileSync('git',['show',baseline+':index.html'],{maxBuffer:8e6}).toString();
  const block=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return s.slice(i,j);};
+ // V4.1 is projected back to the reviewed V4.0 only at three pinned
+ // presentation slices. All original V4.0 pins and the full remainder still apply.
+ if(source.includes('radar-minimal-gold.css')){
+  const v40=cp.execFileSync('git',['show','d355bd72ad66707119698188b4e6cc13201ca7f6:index.html'],{maxBuffer:8e6}).toString();
+  for(const [a,b,pin] of [
+   ['<link rel="stylesheet" href="radar-luxury-gold.css','<script src="','39077bb94290ad84af60c671842e2eb3ff751309b1e73a2d630f5fe64ee33b86'],
+   ['    const change=!Number.isFinite(delta)','  }).join(','2cadf22bc6f6ebb9068d5943508e974b5e38e0ad2b2499aec60ae5e049078d9b'],
+   ["    '<div data-radar-v4-pane=\"quick","    '<div data-radar-v4-pane=\"deep",'8578a949a1b414178390aa745d37ee9f1e8fd2597d3eade750a59fb6233f3782']
+  ]){
+   const reviewed=block(source,a,b);
+   assert.equal(crypto.createHash('sha256').update(reviewed).digest('hex'),pin,'UNREVIEWED_MINIMAL_RADAR_SLICE: '+a);
+   source=source.replace(reviewed,()=>block(v40,a,b));
+  }
+ }
  for(const [a,b,pin] of slices){
   const reviewed=block(source,a,b);
   assert.equal(crypto.createHash('sha256').update(reviewed).digest('hex'),pin,'UNREVIEWED_LUXURY_RADAR_SLICE: '+a);

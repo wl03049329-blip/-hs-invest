@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   luxury-gold-review:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feat/hs-v4-luxury-gold'
+    if: github.event_name == 'pull_request' && (github.head_ref == 'feat/hs-v4-luxury-gold' || github.head_ref == 'feat/hs-v41-minimal-gold')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -66,6 +66,11 @@ jobs:
           node tests/c4_chart_points_browser.cjs
           HS_LUXURY_GOLD=1 node tests/lradar_auto_browser.cjs
           HS_APP_TEST_OUT="$RUNNER_TEMP/hs-gold-pwa" node tests/stable_app_update_browser.cjs
+          if [[ "${GITHUB_HEAD_REF}" == "feat/hs-v41-minimal-gold" ]]; then
+            (cd "$RUNNER_TEMP/hs-gold-baseline" && GITHUB_SHA="$(git rev-parse HEAD)" node scripts/build_stable_app.cjs "$RUNNER_TEMP/hs-v41-before")
+            node scripts/build_stable_app.cjs "$RUNNER_TEMP/hs-v41-after"
+            node tests/radar_minimal_gold_browser.cjs "$RUNNER_TEMP/hs-v41-before" "$RUNNER_TEMP/hs-v41-after" "$HS_LUXURY_ARTIFACTS/v41"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
