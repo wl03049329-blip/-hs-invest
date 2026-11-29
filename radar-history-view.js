@@ -126,19 +126,19 @@
   }
   function readPreferences(){if(sessionPreferences)return C.preferences(sessionPreferences);try{return C.preferences(JSON.parse(localStorage.getItem(KEY)));}catch{return C.preferences();}}
   function savePreferences(p){sessionPreferences=C.preferences(p);try{localStorage.setItem(KEY,JSON.stringify(p));}catch{/* Private browsing / full storage: keep session preferences. */}}
-  function html(symbol){return`<section class="radarV2Section radarHistoryV2" data-radar-history="${esc(symbol)}">
-    <header><h3>近期趨勢與訊號 2.0</h3><small class="radarHistoryIdentity">${esc(symbol)}｜正式 C4 × 原始日 K</small></header>
+  function html(symbol,name){return`<section class="radarV2Section radarHistoryV2" data-radar-history="${esc(symbol)}"${name?' data-v41-chart':''}>
+    <header><h3>近期趨勢與訊號 2.0</h3><small class="radarHistoryIdentity">${esc(symbol)}${name?' '+esc(name):''}｜正式 C4 × 原始日 K</small></header>
     <nav class="radarHistoryRanges" aria-label="圖表時間區間">${C.RANGES.map(r=>`<button type="button" data-history-range="${r}">${r==='ALL'?'全部':r}</button>`).join('')}</nav>
-    <p class="radarGoldInterval" data-gold-interval hidden>等待可核驗區間</p>
+    ${name?`<div class="radarGoldInterval radarV41Interval" data-gold-interval hidden><p data-v41-range></p><div class="radarV41RangeValues"><div><small>區間 C4 變化</small><b data-v41-range-score>—</b></div><div><small>區間還原報酬</small><b data-v41-range-return>—</b></div></div><p data-v41-range-context></p></div>`:'<p class="radarGoldInterval" data-gold-interval hidden>等待可核驗區間</p>'}
     <div class="radarObservationLegend" aria-label="C4 圖例" hidden></div>
-    <div class="radarHistoryReadout" aria-live="polite" aria-atomic="true"><time>—</time><b data-readout-c4>正式 C4 —</b><span data-readout-price>原始收盤 —</span><span data-readout-change>漲跌 —</span><small data-readout-state>尚未選取日期</small></div>
+    ${name?`<div class="radarHistoryReadout radarV41Readout" aria-live="polite" aria-atomic="true"><header><time>—</time><small data-readout-state>尚未選取日期</small></header><div class="radarV41RangeValues"><div><small data-v41-selected-kind>C4 分數</small><b data-readout-c4>—</b><small data-v41-selected-delta></small></div><div><small>原始收盤價</small><b data-readout-price>—</b><small data-readout-change>漲跌 —</small></div></div></div>`:'<div class="radarHistoryReadout" aria-live="polite" aria-atomic="true"><time>—</time><b data-readout-c4>正式 C4 —</b><span data-readout-price>原始收盤 —</span><span data-readout-change>漲跌 —</span><small data-readout-state>尚未選取日期</small></div>'}
     <div class="radarHistoryCanvas" aria-label="上圖 C4 正式分數；下圖原始日 K，共用交易日期" tabindex="0"></div>
-    <div class="radarHistorySelection"><div class="radarHistoryDetail"></div><button type="button" data-history-action="details">查看 C4 詳細資訊</button></div>
+    ${name?'<p class="radarHistoryStatus" role="status">載入已驗證歷史資料…</p><div class="radarHistoryExtrema"></div><details class="radarHistorySelection radarV41Transactions"><summary>完整交易數據</summary><div class="radarHistoryDetail"></div><button type="button" data-history-action="details">查看 C4 詳細資訊</button></details>':'<div class="radarHistorySelection"><div class="radarHistoryDetail"></div><button type="button" data-history-action="details">查看 C4 詳細資訊</button></div>'}
     <div class="radarHistoryTools"><button type="button" data-history-action="latest">最新</button><button type="button" data-history-action="older">載入更早歷史</button><button type="button" data-history-action="zoom-in" aria-label="放大圖表">＋</button><button type="button" data-history-action="zoom-out" aria-label="縮小圖表">−</button><button type="button" data-history-action="retry">重新取得</button><button type="button" data-history-action="fullscreen" aria-pressed="false">放大研究</button></div>
     <details class="radarHistoryCustom"><summary>更多：自訂日期</summary><label>開始 <input type="date" data-custom-start></label><label>結束 <input type="date" data-custom-end></label><button type="button" data-history-action="custom">套用日期</button><p data-custom-status role="status"></p></details>
     <details class="radarHistorySettings"><summary>圖表設定</summary><div>${Object.entries({score:'C4 折線',price:'原始 K 線',extrema:'高低點標記',ma5:'MA5',ma10:'MA10',ma20:'MA20',ma60:'MA60',volume:'成交量',thresholds:'正式門檻線'}).map(([key,label])=>`<label><input type="checkbox" data-history-pref="${key}"> ${label}</label>`).join('')}</div></details>
-    <div class="radarHistoryExtrema"></div><p class="radarHistoryStatus" role="status">載入已驗證歷史資料…</p>
-    <p class="radarHistoryHint">上：C4 分數（金線）｜下：原始日 K（紅漲綠跌）<br>點選／長按查日期 · 拖曳看歷史 · 雙指縮放 · 上下滑動捲頁</p>
+    ${name?'<details class="radarV41Source"><summary>資料來源與驗證</summary><p data-v41-source-info>等待驗證來源</p><p>RAW_UNADJUSTED：原始日 K 保留當時實際成交價格；區間還原報酬另依已驗證還原資料計算。</p></details><details class="radarV41Help"><summary>圖表操作說明</summary>':'<div class="radarHistoryExtrema"></div><p class="radarHistoryStatus" role="status">載入已驗證歷史資料…</p>'}
+    <p class="radarHistoryHint">上：C4 分數（金線）｜下：原始日 K（紅漲綠跌）<br>點選／長按查日期 · 拖曳看歷史 · 雙指縮放 · 上下滑動捲頁</p>${name?'</details>':''}
     <small class="radarHistorySource">原始價格報酬不含配息；不與下方既有還原價格表現混用。<br>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> · Lightweight Charts™ 5.0.9</small></section>`;}
 function cutoff(now,closeHour=18,closeMinute=0){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now),v=Object.fromEntries(parts.map(p=>[p.type,p.value])),day=`${v.year}-${v.month}-${v.day}`;return Number(v.hour)*60+Number(v.minute)>=closeHour*60+closeMinute?day:new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);}
 function unmount(){if(active){if(active.fullscreen)setFullscreen(active,false);closeSheet(active,false);active.sheet?.remove();active.labelStatus?.remove();clearSelectionLabels(active);clearObservationMarkers(active);active.abort.abort();active.removePointTap?.();document.removeEventListener("visibilitychange",active.resume);root.removeEventListener("pageshow",active.resume);active.resize?.disconnect();active.chart?.remove();active.host.removeEventListener('click',active.click);active.host.removeEventListener('change',active.change);for(const type of INPUT_EVENTS)active.host.removeEventListener(type,active.input,true);active=null;}}
@@ -228,9 +228,20 @@ s.score=C.scores(artifact,symbol,contract,date=>completed(date)&&date<=cutoff(ne
     const d=C.detail(time,s.dates,s.score.rows,s.prices,s.events),p=d.price,c=d.score,o=observationAt(s,time);
     const readout=s.host.querySelector('.radarHistoryReadout');
     const date=readout.querySelector('time');date.dateTime=time;date.textContent=displayDate(time);
-    readout.querySelector('[data-readout-c4]').textContent=o&&!o.halt?'C4 觀察 '+scoreNum(o.value):'正式 C4 '+scoreNum(c?.value);
-    readout.querySelector('[data-readout-price]').textContent='原始收盤 '+num(p?.close);
-    readout.querySelector('[data-readout-change]').textContent='漲跌 '+signed(d.change)+(d.returnPct===null?'':'（'+signed(d.returnPct)+'%）');
+    const selectedKind=s.host.hasAttribute?.('data-v41-chart')&&readout.querySelector('[data-v41-selected-kind]');
+    if(selectedKind){
+      selectedKind.textContent=o&&!o.halt?'C4 觀察分數':'正式 C4 分數';
+      readout.querySelector('[data-readout-c4]').textContent=scoreNum(o&&!o.halt?o.value:c?.value);
+      readout.querySelector('[data-readout-price]').textContent=p?num(p.close)+' 元':'—';
+      const priceChange=readout.querySelector('[data-readout-change]');
+      priceChange.textContent=signed(d.change)+(d.returnPct===null?'':'（'+signed(d.returnPct)+'%）');
+      priceChange.dataset.marketDirection=d.change>0?'up':d.change<0?'down':'flat';
+      readout.querySelector('[data-v41-selected-delta]').textContent=[o?.tier||c?.tier,(!o&&C.finite(c?.delta))?scoreSigned(c.delta)+' 分':null].filter(Boolean).join(' · ');
+    }else{
+      readout.querySelector('[data-readout-c4]').textContent=o&&!o.halt?'C4 觀察 '+scoreNum(o.value):'正式 C4 '+scoreNum(c?.value);
+      readout.querySelector('[data-readout-price]').textContent='原始收盤 '+num(p?.close);
+      readout.querySelector('[data-readout-change]').textContent='漲跌 '+signed(d.change)+(d.returnPct===null?'':'（'+signed(d.returnPct)+'%）');
+    }
     readout.querySelector('[data-readout-state]').textContent=o?(o.halt?'分割停牌・無分數':observationText):c?'正式收盤':'無已驗證正式 C4';
     s.host.querySelector('.radarHistoryDetail').innerHTML=`
       <header><time datetime="${esc(time)}">${displayDate(time)}</time><b>${esc(s.symbol)} ${esc(s.name)}</b></header>
@@ -365,7 +376,8 @@ s.score=C.scores(artifact,symbol,contract,date=>completed(date)&&date<=cutoff(ne
   }
   function goldInterval(s,r){
     const line=s.host.querySelector('[data-gold-interval]');
-    if(!line||!s.host.closest?.('[data-luxury-gold]'))return;
+    const enhanced=s.host.hasAttribute?.('data-v41-chart');
+    if(!line||(!enhanced&&!s.host.closest?.('[data-luxury-gold]')))return;
     if(s.custom)r=customRange(s.axis,s.custom.a,s.custom.b)||r;
     const from=s.axis[Math.max(0,Math.ceil(r.from))],to=s.axis[Math.min(s.axis.length-1,Math.floor(r.to))];
     const read=(x,unit)=>C.finite(x)?(x>0?'+':'')+x.toFixed(2)+unit:'資料不足';
@@ -373,17 +385,43 @@ s.score=C.scores(artifact,symbol,contract,date=>completed(date)&&date<=cutoff(ne
     if(quote&&latest){
       const before=s.adjusted.get(previous?.time),after=s.adjusted.get(latest.time);
       const change=previous&&C.finite(before)&&before>0&&C.finite(after)?100*(after/before-1):null;
-      quote.textContent=`原始收盤 ${num(latest.close)} 元 · ${latest.time}｜較前筆有效收盤（同基準）${read(change,'%')}`;
+      const price=enhanced&&quote.querySelector('[data-v41-market-price]');
+      if(price){
+        price.textContent=num(latest.close)+' 元';
+        const rate=quote.querySelector('[data-v41-market-change]'),date=quote.querySelector('[data-v41-market-date]');
+        rate.textContent=C.finite(change)?read(change,'%')+' · 較前筆（同基準）':'前收比較資料不足';
+        rate.dataset.marketDirection=change>0?'up':change<0?'down':'flat';
+        date.dateTime=latest.time;date.textContent=latest.time;
+      }else quote.textContent=`原始收盤 ${num(latest.close)} 元 · ${latest.time}｜較前筆有效收盤（同基準）${read(change,'%')}`;
     }
     line.hidden=false;
-    if(!from||!to||from>=to){line.textContent='區間資料不足，至少需要兩個可核驗端點。';return;}
+    const present=(a,b,d,p,hint)=>{
+      if(!enhanced){line.textContent=a&&b?`${a} – ${b}｜C4 ${read(d,' 分')} · 還原價格 ${read(p,'%')}。 ${hint}`:hint;return;}
+      line.querySelector('[data-v41-range]').textContent=a&&b?a+' – '+b:'區間不足';
+      line.querySelector('[data-v41-range-score]').textContent=read(d,' 分');
+      const value=line.querySelector('[data-v41-range-return]');value.textContent=read(p,'%');
+      value.dataset.marketDirection=p>0?'up':p<0?'down':'flat';
+      line.querySelector('[data-v41-range-context]').textContent=hint;
+    };
+    if(!from||!to||from>=to){present(null,null,null,null,'區間資料不足，至少需要兩個可核驗端點。');return;}
     const first=s.score.rows.find(x=>x.time===from)?.value,last=s.score.rows.find(x=>x.time===to)?.value;
     const start=s.adjusted.get(from),end=s.adjusted.get(to),d=C.finite(first)&&C.finite(last)?last-first:null,p=C.finite(start)&&start>0&&C.finite(end)?100*(end/start-1):null;
     const hint=p<0&&d>0?'股價下跌、機會分數上升，但不代表已止跌。':C.finite(p)&&C.finite(d)?'兩項數據可獨立變動，分數不是報酬預測。':'比較端點資料不齊，不補值。';
-    line.textContent=`${from} – ${to}｜C4 ${read(d,' 分')} · 還原價格 ${read(p,'%')}。 ${hint}`;
+    present(from,to,d,p,hint);
   }
   function visible(s,r){if(active!==s||!r)return;goldInterval(s,r);s.host.dataset.visibleFrom=String(r.from);s.host.dataset.visibleTo=String(r.to);const x=C.extrema(s.axis,s.score.rows,s.prices,r);if(!x)return;const entry=(label,row,key)=>`<div><small>${label}</small><b>${(key==='value'?scoreNum(row?.[key]):num(row?.[key]))}</b><time>${esc(row?.time||'資料不足')}</time></div>`;s.host.querySelector('.radarHistoryExtrema').innerHTML=entry('C4 最高',x.scoreHigh,'value')+entry('C4 最低',x.scoreLow,'value')+entry('股價最高',x.priceHigh,'high')+entry('股價最低',x.priceLow,'low');
-    const latest=s.prices.at(-1)?.time,expected=s.expectedPriceDate||s.dates.filter(d=>d<=s.cutoff).at(-1);s.host.dataset.calendarRange=s.dates[0]+"~"+s.dates.at(-1);s.host.dataset.loadedYears=[...s.years].sort().join(",");s.host.dataset.rejectedDates=s.invalid.join(",");s.status(`原始歷史起點 ${s.prices[0]?.time||"資料不足"}｜可視交易日 ${x.sessions}｜C4 ${x.scoreCount}/${x.sessions}｜股價 ${x.priceCount}/${x.sessions}。C4 截至 ${s.score.rows.at(-1)?.time||'資料不足'}；最新已驗證股價 ${latest||'資料不足'}｜${s.priceProvider||s.prices.at(-1)?.source||'來源待確認'}（${latest===expected&&!s.warnings.size?'已驗證':'待更新；預期 '+(expected||'未知')}）。${s.invalid.length||s.score.invalid.length?'驗證異常：已隔離不合格資料。':''}${s.nextYear>=s.firstYear?'已載入 '+[...s.years].sort().join('、')+'；可向左載入更早資料。':'已查詢來源全部交易日範圍。'}${s.dividendStatus==='UNAVAILABLE'?'除息資料不足。':''}`);
+    const latest=s.prices.at(-1)?.time,expected=s.expectedPriceDate||s.dates.filter(d=>d<=s.cutoff).at(-1);s.host.dataset.calendarRange=s.dates[0]+"~"+s.dates.at(-1);s.host.dataset.loadedYears=[...s.years].sort().join(",");s.host.dataset.rejectedDates=s.invalid.join(",");
+    const coverage=`可視交易日 ${x.sessions}｜C4 ${x.scoreCount}/${x.sessions}｜股價 ${x.priceCount}/${x.sessions}。C4 截至 ${s.score.rows.at(-1)?.time||'資料不足'}；最新已驗證股價 ${latest||'資料不足'}`;
+    const provider=s.priceProvider||s.prices.at(-1)?.source||'來源待確認';
+    const state=latest===expected&&!s.warnings.size?'已驗證':'待更新；預期 '+(expected||'未知');
+    const integrity=`${s.invalid.length||s.score.invalid.length?'驗證異常：已隔離不合格資料。':''}${s.dividendStatus==='UNAVAILABLE'?'除息資料不足。':''}`;
+    const years=s.nextYear>=s.firstYear?'已載入 '+[...s.years].sort().join('、')+'；可向左載入更早資料。':'已查詢來源全部交易日範圍。';
+    const origin=`原始歷史起點 ${s.prices[0]?.time||"資料不足"}`;
+    const sourceInfo=s.host.hasAttribute?.('data-v41-chart')&&s.host.querySelector('[data-v41-source-info]');
+    if(sourceInfo){
+      sourceInfo.textContent=`${provider}｜${origin}｜${s.observedOnly?'已載入保存資料範圍。':years}`;
+      s.status(`${coverage}（${state}）。${integrity}`);
+    }else s.status(`${origin}｜${coverage}｜${provider}（${state}）。${integrity}${years}`);
     if(s.warnings.size)s.status(s.host.querySelector('.radarHistoryStatus').textContent+' 最新增量未完成｜'+[...s.warnings].map(sourceMessage).join('、')+'；保留已驗證快取，不代表完整最新歷史。');
     if(s.observedOnly){s.status(s.host.querySelector('.radarHistoryStatus').textContent.replace('（已驗證）','（日期完整性待確認）').replace('已查詢來源全部交易日範圍。','已載入保存資料範圍。')+' 交易日曆不可用（'+sourceMessage(s.calendarWarning||'CALENDAR_UNAVAILABLE')+'）：僅按已保存行情／正式 C4 日期排列，不能確認全部歷史缺日；MA 暫停顯示。');}
     const suspension=root.HSRadarHistorySource.SUSPENSIONS?.[s.symbol],noTrade=new Set(suspension?.dates||[]);

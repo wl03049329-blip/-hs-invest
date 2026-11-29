@@ -1,0 +1,128 @@
+/* V4.1 presentation tokens: only Radar, its fullscreen chart shell, and bottom nav. */
+:is(#signals[data-luxury-gold], .radarHistoryFullscreen[data-v41-chart], .bottomNav) {
+  --hs41-bg:#0D0D0D; --hs41-card:#171717; --hs41-raised:#1D1D1D;
+  --hs41-gold:#E9C875; --hs41-title:#F5F2EB; --hs41-text:#C5C5C5;
+  --hs41-muted:#A6A6A6; --hs41-line:#303030; --hs41-up:#F07878;
+  --hs41-down:#52C99A; --hs41-risk:#D9A16B;
+  --hs41-pad:clamp(14px,4vw,20px); --hs41-radius:18px;
+  --hs41-font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;
+  font-family:var(--hs41-font);font-variant-numeric:tabular-nums;
+}
+#signals[data-luxury-gold] {
+  --lg-bg:var(--hs41-bg);--lg-card:var(--hs41-card);--lg-raised:var(--hs41-raised);
+  --lg-gold:var(--hs41-gold);--lg-light:var(--hs41-gold);--lg-edge:var(--hs41-line);
+  --lg-ink:var(--hs41-title);--lg-sub:var(--hs41-muted);--lg-up:var(--hs41-up);--lg-down:var(--hs41-down);--lg-risk:var(--hs41-risk);
+  color:var(--hs41-title);background:var(--hs41-bg);
+}
+#signals[data-luxury-gold] :is(.radarPageHeader,.radarTodayFocus,.radarOverviewPanel,.radarEventCenter,.radarLongCard,.radarV4Card,[data-radar-v4-fold],:where(#watchPanel) .watchDiagnosticCard) {
+  background:var(--hs41-card);border:1px solid var(--hs41-line);border-radius:var(--hs41-radius);box-shadow:none;
+}
+#signals[data-luxury-gold] .radarPageHeader {padding:12px 0 16px;margin:0;background:none;border:0}
+#signals[data-luxury-gold] .radarPageHeader::before {content:"HS / LUXURY GOLD";font-size:.75rem;color:var(--hs41-muted);letter-spacing:.14em}
+#signals[data-luxury-gold] .radarPageHeader h2 {font-size:clamp(1.625rem,7vw,1.875rem);letter-spacing:.02em}
+#signals[data-luxury-gold] .radarPageHeader .radarPageUpdate {padding-top:0;border:0;font-size:.8125rem;line-height:1.55;color:var(--hs41-muted)}
+#signals[data-luxury-gold] :is(.radarModeCard,.radarViewTabs button,:where(#openRadarAlertSettings),.radarV4Toolbar button,.radarEventFilters button,.radarEventModes button,.radarGoldSort select,:where(#radarGoldLeverage) select) {
+  background:var(--hs41-raised);border:1px solid var(--hs41-line);color:var(--hs41-title);box-shadow:none;text-shadow:none;border-radius:11px;min-height:44px;
+}
+#signals[data-luxury-gold] :is(.radarModeCard.active,.radarViewTabs button.active,.radarV4Toolbar nav button[aria-pressed=true],.radarEventFilters .active,.radarEventModes .active) {
+  color:var(--hs41-gold);background:#282219;border-color:#55462d;box-shadow:none;
+}
+#signals[data-luxury-gold] .radarTodayFocusCards {gap:8px}
+#signals[data-luxury-gold] .radarGoldCounts {gap:0}
+#signals[data-luxury-gold] .radarGoldCounts span {background:none;border:0;border-radius:0}
+#signals[data-luxury-gold] .radarGoldCounts span+span {border-inline-start:1px solid var(--hs41-line)}
+#signals[data-luxury-gold] .radarGoldCounts b {color:var(--hs41-title)}
+#signals[data-luxury-gold] :is(.radarGoldCounts small,.radarGoldEvent small,#radarGoldFinalDate) {font-size:.8125rem}
+#signals[data-luxury-gold] .radarGoldEvent {background:transparent;border:0;border-top:1px solid var(--hs41-line);border-radius:0}
+#signals[data-luxury-gold] :is(.radarGoldEvent b,.radarGoldInstrument footer strong,.radarEventCenter>summary) {color:var(--hs41-title)}
+#signals[data-luxury-gold] .radarOverviewPanel {padding:12px 0 0;background:none;border:0}
+#signals[data-luxury-gold] .radarGoldInstrument {padding:var(--hs41-pad)}
+#signals[data-luxury-gold] .radarOverviewLong {gap:16px}
+#signals[data-luxury-gold] .radarGoldBadge {background:#292319;border-color:transparent;color:var(--hs41-gold);font-size:.75rem}
+#signals[data-luxury-gold] .radarGoldMetrics>span:last-child {border-color:var(--hs41-line)}
+#signals[data-luxury-gold] .radarGoldInstrument footer {font-size:.8125rem}
+#signals[data-luxury-gold] .radarGoldMeter,
+#signals[data-luxury-gold] .radarGoldMeter::-webkit-meter-bar {background:var(--hs41-line);border:0}
+#signals[data-luxury-gold] .radarGoldMeter::-webkit-meter-optimum-value {background:var(--hs41-gold)}
+#signals[data-luxury-gold] .radarV4Toolbar {
+  gap:5px 8px;padding:6px;background:var(--hs41-bg);border-color:var(--hs41-line);box-shadow:none;backdrop-filter:none;z-index:5;
+}
+#signals[data-luxury-gold] .radarV4Toolbar [data-radar-v4-action=back] {width:44px;padding:0}
+#signals[data-luxury-gold] .radarV4Toolbar [data-radar-v4-action=picker] {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:2px 8px;white-space:normal;text-align:start;
+  overflow:visible;text-overflow:clip;padding:4px 9px;line-height:1.35;
+}
+#signals[data-luxury-gold] .radarV4Toolbar [data-radar-v4-action=picker] span {min-width:0;overflow-wrap:anywhere}
+#signals[data-luxury-gold] .radarV4Toolbar [data-radar-v4-action=picker] small {margin-inline-start:auto;color:var(--hs41-muted)}
+#signals[data-luxury-gold] .radarV4Toolbar.is-compact {padding-block:3px}
+#signals[data-luxury-gold] .radarV4Toolbar.is-compact nav button {min-height:44px}
+#signals[data-luxury-gold] [data-radar-v4-pane]>.radarV4Card {padding:var(--hs41-pad);margin-block:0 16px}
+#signals[data-luxury-gold] .radarV41Heading {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:4px 10px}
+#signals[data-luxury-gold] .radarV41Heading :is(time,small),#signals[data-luxury-gold] .radarV41Opportunity footer {color:var(--hs41-muted);font-size:.8125rem}
+#signals[data-luxury-gold] .radarV4Score {display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 12px;margin-block:8px 0}
+#signals[data-luxury-gold] .radarV4Score strong {font-size:clamp(3rem,13vw,3.5rem);line-height:1}
+#signals[data-luxury-gold] .radarV4Score span {color:var(--hs41-title);border:0;background:none;font-size:1rem;padding:0}
+#signals[data-luxury-gold] .radarV41ScoreDelta {margin:5px 0 10px;color:var(--hs41-muted)}
+#signals[data-luxury-gold] .radarV41Quotes,.radarV41RangeValues {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#signals[data-luxury-gold] .radarV41Quotes {border-block:1px solid var(--hs41-line);padding-block:13px;margin-block:16px}
+#signals[data-luxury-gold] .radarV41Quotes>div,.radarV41RangeValues>div {display:grid;min-width:0;gap:3px;align-content:start}
+#signals[data-luxury-gold] .radarV41Quotes>div+div,.radarV41RangeValues>div+div {border-inline-start:1px solid var(--hs41-line);padding-inline-start:10px}
+#signals[data-luxury-gold] .radarV41Quotes :is(small,span,time) {font-size:.8125rem;line-height:1.5;color:var(--hs41-muted)}
+#signals[data-luxury-gold] .radarV41Quotes b {
+  color:var(--hs41-title);font-size:clamp(1.625rem,6.5vw,1.875rem);font-weight:700;letter-spacing:-.035em;line-height:1.22;
+}
+#signals[data-luxury-gold] .radarV41Reading {margin:14px 0}
+#signals[data-luxury-gold] .radarV41Reading h4 {margin:0;color:var(--hs41-title);font-size:1rem}
+#signals[data-luxury-gold] .radarV41Reading p {margin:4px 0 0;color:var(--hs41-text);font-size:.9375rem;line-height:1.6}
+#signals[data-luxury-gold] .radarV41Reading.radarV4Risk {border-inline-start:2px solid var(--hs41-risk);padding-inline-start:10px}
+#signals[data-luxury-gold] .radarV41Reading.radarV4Risk h4 {color:var(--hs41-risk)}
+#signals[data-luxury-gold] .radarV41Opportunity footer {border-top:1px solid var(--hs41-line);padding-top:10px;line-height:1.55}
+#signals[data-luxury-gold] .radarV41Opportunity footer [hidden] {display:none}
+#signals[data-luxury-gold] [data-radar-v4-fold] {padding:var(--hs41-pad);margin-block:0 16px}
+#signals[data-luxury-gold] [data-radar-v4-fold]>summary {color:var(--hs41-title);min-height:44px;font-size:1rem}
+#signals[data-luxury-gold] [data-radar-v4-fold]>summary small {color:var(--hs41-muted);font-size:.875rem;line-height:1.5}
+#signals[data-luxury-gold] :is(.radarWhyScore,.radarFactorCardV32) {background:none;border:0;box-shadow:none;padding-inline:0}
+#signals[data-luxury-gold] .radarFactorCardV32 {border-bottom:1px solid var(--hs41-line);border-radius:0;padding-block:9px}
+#signals[data-luxury-gold] .radarFactorContributionTrack {display:block;width:100%;height:8px;border:0}
+#signals[data-luxury-gold] .radarFactorContributionTrack::-webkit-meter-bar {background:var(--hs41-line);border:0}
+#signals[data-luxury-gold] .radarFactorContributionTrack::-webkit-meter-optimum-value {background:var(--hs41-gold)}
+#signals[data-luxury-gold] .radarV41FactorInfo>summary {display:flex;align-items:center;min-height:44px;color:var(--hs41-muted);font-size:.875rem}
+#signals[data-luxury-gold] #radarGoldLeverage .lradar-v3-gauge {background:var(--hs41-raised);border-color:var(--hs41-line);color:var(--hs41-title)}
+:is(#signals [data-v41-chart],.radarHistoryFullscreen[data-v41-chart]) {
+  color:var(--hs41-title);background:var(--hs41-card);
+}
+:is(#signals [data-v41-chart],.radarHistoryFullscreen[data-v41-chart]) .radarHistoryIdentity {color:var(--hs41-muted);font-size:.875rem;overflow-wrap:anywhere}
+:is(#signals [data-v41-chart],.radarHistoryFullscreen[data-v41-chart]) :is(.radarHistoryRanges,.radarHistoryTools) {gap:5px}
+:is(#signals [data-v41-chart],.radarHistoryFullscreen[data-v41-chart]) :is(.radarHistoryRanges button,.radarHistoryTools button,.radarHistoryCustom button,.radarHistorySelection button) {
+  min-height:44px;min-width:44px;background:var(--hs41-raised);border-color:var(--hs41-line);color:var(--hs41-title);
+  font-size:.8125rem;box-shadow:none;text-shadow:none;border-radius:10px;
+}
+:is(#signals [data-v41-chart],.radarHistoryFullscreen[data-v41-chart]) .radarHistoryRanges button[aria-pressed=true] {background:#282219;color:var(--hs41-gold);border-color:#55462d}
+.radarV41Interval {border-block-start:1px solid var(--hs41-line);margin-block:10px;padding-block:8px;color:var(--hs41-muted)}
+.radarV41Interval p {margin:0 0 8px;line-height:1.5}
+.radarV41Interval [data-v41-range-context] {margin:6px 0 0;color:var(--hs41-text);font-size:.875rem}
+.radarV41RangeValues small {color:var(--hs41-muted);font-size:.8125rem;line-height:1.4}
+.radarV41RangeValues b {color:var(--hs41-title);font-size:clamp(1.125rem,5vw,1.375rem);line-height:1.25}
+.radarV41RangeValues :is([data-v41-range-score],[data-readout-c4]) {color:var(--hs41-gold)}
+#signals [data-market-direction=up],[data-v41-chart] [data-market-direction=up] {color:var(--hs41-up)}
+#signals [data-market-direction=down],[data-v41-chart] [data-market-direction=down] {color:var(--hs41-down)}
+.radarHistoryReadout.radarV41Readout {display:grid;border:1px solid var(--hs41-line);background:var(--hs41-bg);border-radius:12px;gap:7px;padding:9px 10px}
+.radarV41Readout>header {display:flex;align-items:baseline;justify-content:space-between;gap:3px 9px;flex-wrap:wrap}
+.radarV41Readout>header :is(time,small) {color:var(--hs41-muted);font-size:.8125rem;line-height:1.5}
+[data-v41-chart] .radarHistoryExtrema {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+[data-v41-chart] .radarHistoryExtrema>div {background:var(--hs41-raised);border:0;border-radius:12px;padding:10px}
+[data-v41-chart] .radarHistoryExtrema b {color:var(--hs41-title);font-size:1.25rem}
+[data-v41-chart] .radarHistoryExtrema time {color:var(--hs41-muted);font-size:.8125rem;white-space:nowrap}
+[data-v41-chart] .radarHistoryStatus {color:var(--hs41-text);font-size:.8125rem;line-height:1.55;border-bottom:1px solid var(--hs41-line);padding-block:7px}
+[data-v41-chart] :is(.radarV41Transactions,.radarV41Source,.radarV41Help,.radarHistorySettings,.radarHistoryCustom) {border:0;border-block-start:1px solid var(--hs41-line);border-radius:0;background:none;padding:0;margin-block:7px}
+[data-v41-chart] :is(.radarV41Transactions,.radarV41Source,.radarV41Help,.radarHistorySettings,.radarHistoryCustom)>summary {min-height:44px;line-height:1.5;padding-block:10px;color:var(--hs41-title);font-size:.9375rem;cursor:pointer}
+[data-v41-chart] :is(.radarV41Source,.radarV41Help) p {color:var(--hs41-muted);font-size:.8125rem;line-height:1.55;overflow-wrap:anywhere}
+.bottomNav.bottomNav {background:var(--hs41-bg)!important;border-color:var(--hs41-line)!important;box-shadow:none!important}
+.bottomNav .bottomNavButton {min-height:44px;color:var(--hs41-muted)!important;text-shadow:none!important;font-weight:600!important}
+.bottomNav .bottomNavButton svg {width:21px;height:21px;color:inherit!important;filter:none!important}
+.bottomNav .bottomNavButton.active {color:var(--hs41-gold)!important;background:var(--hs41-card)!important;box-shadow:none!important}
+.bottomNav .bottomNavButton.active:after {box-shadow:none!important;background:var(--hs41-gold)}
+@media(max-width:440px) {
+  #signals[data-luxury-gold] .radarGoldChart {padding-inline:12px}
+  #signals[data-luxury-gold] .radarV4Toolbar nav button {font-size:.9375rem}
+}
