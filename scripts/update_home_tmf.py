@@ -1,8 +1,13 @@
 """Publish only the homepage TMF estimate, from dated TAIFEX reports."""
 import argparse
 import hashlib
+import http.client
 import json
 import re
+import socket
+import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -13,6 +18,8 @@ from update_futures_position import ROOT, TAIPEI, TAIWAN_MARKET_HOLIDAYS, expect
 
 OUTPUT = ROOT / "home-tmf-net.json"
 KINDS = ("futContractsDate", "futDailyMarketReport")
+FETCH_BACKOFF_SECONDS = (2, 4)
+TRANSIENT_HTTP = frozenset({408, 500, 502, 503, 504})
 
 
 def url(kind, day):
@@ -147,11 +154,39 @@ def snapshot(day, read, now):
             "retrieved_at": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"), "observations": days}
 
 
+def transient_transport(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return f"HTTP_{error.code}" if error.code in TRANSIENT_HTTP else None
+    cause = error.reason if isinstance(error, urllib.error.URLError) else error
+    if isinstance(cause, (TimeoutError, ConnectionError, http.client.IncompleteRead)):
+        return type(cause).__name__
+    if isinstance(cause, socket.gaierror) and cause.errno == socket.EAI_AGAIN:
+        return "DNS_TEMPORARY"
+    return None
+
+
 def fetch(kind, day):
-    with urllib.request.urlopen(url(kind, day), timeout=20) as response:
-        if response.status != 200 or urllib.parse.urlparse(response.url).hostname != "www.taifex.com.tw":
-            raise ValueError("unexpected TAIFEX response")
-        return response.read(1_000_001)
+    target = url(kind, day)
+    for attempt in range(len(FETCH_BACKOFF_SECONDS) + 1):
+        phase = "headers"
+        try:
+            with urllib.request.urlopen(target, timeout=20) as response:
+                if response.status != 200 or urllib.parse.urlparse(response.url).hostname != "www.taifex.com.tw":
+                    raise ValueError("unexpected TAIFEX response")
+                phase = "body"
+                return response.read(1_000_001)
+        except (OSError, http.client.IncompleteRead) as error:
+            reason = transient_transport(error)
+            if isinstance(error, urllib.error.HTTPError):
+                error.close()
+            if reason is None:
+                raise
+            print(f"TMF_FETCH_TRANSPORT date={day} report={kind} phase={phase} "
+                  f"attempt={attempt+1}/{len(FETCH_BACKOFF_SECONDS)+1} reason={reason}",
+                  file=sys.stderr, flush=True)
+            if attempt == len(FETCH_BACKOFF_SECONDS):
+                raise
+            time.sleep(FETCH_BACKOFF_SECONDS[attempt])
 
 
 def main():
