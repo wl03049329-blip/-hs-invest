@@ -92,19 +92,17 @@ async function measure(b,name,width,site,kind){
    await chart.locator('.radarHistoryCustom summary').click();
    await chart.locator('[data-custom-start]').fill('2026-11-10');await chart.locator('[data-custom-end]').fill('2026-11-17');
    await chart.locator('[data-history-action=custom]').click();
-   await chart.locator('.radarHistoryCanvas').evaluate(el=>scrollTo({top:scrollY+el.getBoundingClientRect().top-160,behavior:'instant'}));
-   await p.waitForFunction(()=>{
-    const canvas=document.querySelector('.is-selected .radarHistoryCanvas'),toolbar=document.querySelector('.is-selected .radarV4Toolbar');
-    return canvas.getBoundingClientRect().top>=toolbar.getBoundingClientRect().bottom+8;
-   });
-   await p.waitForFunction(()=>HSRadarHistoryView.layoutDiagnostics().chart.observationPoints.some(p=>p.x>30&&p.y>20));
-   const points=await p.evaluate(()=>HSRadarHistoryView.layoutDiagnostics().chart.observationPoints);
-   const bounds=await chart.locator('.radarHistoryCanvas').boundingBox();
-   const point=points.find(pt=>pt.x>30&&pt.x<bounds.width-60&&pt.y>20&&pt.y<220);
-   assert.ok(point,'archived observation must be tappable');
-   assert.ok(await p.evaluate(({x,y})=>Boolean(document.elementFromPoint(x,y)?.closest('.radarHistoryCanvas')),{x:bounds.x+point.x,y:bounds.y+point.y}),'tap target is not occluded');
-   await p.touchscreen.tap(bounds.x+point.x,bounds.y+point.y);
-   await chart.locator('.radarHistoryReadout time[datetime="'+point.date+'"]').waitFor();
+   // The companion c4_chart_points_browser suite verifies exact touch targets
+   // across panes. Here use the same supported detail navigation to capture a
+   // specific non-formal session without baseline scroll/raster timing noise.
+   await chart.locator('.radarHistoryReadout time[datetime="2026-11-17"]').waitFor();
+   if(kind==='after')await chart.locator('.radarV41Transactions summary').click();
+   await chart.locator('[data-history-action=details]').click();
+   const sheet=p.locator('.radarHistorySheet[open]');
+   await sheet.locator('[data-sheet-action=previous]').click();
+   await sheet.locator('h2 time').filter({hasText:'2026/11/16'}).waitFor();
+   await sheet.locator('[data-sheet-action=close]').click();
+   await chart.locator('.radarHistoryReadout time[datetime="2026-11-16"]').waitFor();
    assert.match(await chart.locator('.radarHistoryReadout [data-readout-state]').innerText(),/非正式 FINAL/);
    await chart.locator('.radarHistoryReadout').evaluate(el=>scrollTo({top:scrollY+el.getBoundingClientRect().top-140,behavior:'instant'}));
    await p.waitForFunction(()=>{
