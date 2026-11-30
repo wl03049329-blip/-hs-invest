@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.HS_HOME_MARKET_V2_ENABLED != '1')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

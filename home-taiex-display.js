@@ -85,3 +85,49 @@ mountHomeOfficialDisplay({core:window.HSHomeTaiex,id:"homeTaiexCard",file:"home-
   source:"證交所 FMTQIK",fields:["close_cents","previous_close_cents","change_cents"]});
 mountHomeOfficialDisplay({core:window.HSHomeTmf,id:"homeTmfRatioCard",file:"home-tmf-net.json",
   source:"期交所 TMF 一般交易時段",fields:["net","net_change"],position:true});
+
+// Coordinator labels supplement, never replace, independently verified values.
+// No transport failure is interpreted as a holiday or as a successful update.
+if (typeof window.fetch === "function") {
+  const labels = {CURRENT:"已更新", WAITING_OFFICIAL:"等待官方公布", DELAYED:"更新延遲",
+    UPDATE_ERROR:"更新異常", MARKET_CLOSED:"今日休市"};
+  const cards = {taiex:"homeTaiexCard", tmf:"homeTmfRatioCard", futures:"homeForeignFuturesCard",
+    margin:"homeMarginBalanceCard", cnn:"homeCnnCard"};
+  let pending = false;
+  async function freshness() {
+    if (pending || document.hidden) return;
+    pending = true;
+    try {
+      const response = await fetch("home-market-health.json?ts="+Date.now(),
+        {cache:"no-store", signal:AbortSignal.timeout(7000)});
+      if (!response.ok) return;
+      const doc = await response.json();
+      if (doc?.schema !== "HS_HOME_MARKET_HEALTH_V1") return;
+      const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format();
+      for (const [feed,id] of Object.entries(cards)) {
+        const card=document.getElementById(id), row=doc.feeds?.[feed];
+        if (!card) continue;
+        const node=card.querySelector("[data-home-cycle-status]");
+        if (!Object.hasOwn(labels,row?.status) || doc.local_date!==today) { if (node) node.hidden=true; continue; }
+        let state=row.status;
+        if (state==="CURRENT" && row.checked_date!==(row.display_target||row.target)) continue;
+        if (state==="CURRENT" && (!card.querySelector("b")?.textContent.trim() ||
+            card.querySelector("b")?.textContent.trim()==="—")) continue;
+        const rendered=card.querySelector("time[datetime]")?.dateTime;
+        if (state==="CURRENT" && rendered && /^\d{4}-\d{2}-\d{2}$/.test(rendered) && rendered!==row.checked_date) continue;
+        if (state==="WAITING_OFFICIAL" && Number.isFinite(Date.parse(row.deadline)) && Date.now()>=Date.parse(row.deadline)) state="DELAYED";
+        const label=node||document.createElement("small");
+        label.dataset.homeCycleStatus="";
+        label.textContent=labels[state];
+        label.hidden=false;
+        if (!node) card.append(label);
+      }
+    } catch { /* existing dated, verified display remains authoritative */ }
+    finally { pending=false; }
+  }
+  addEventListener("pageshow",freshness);
+  addEventListener("online",freshness);
+  document.addEventListener("visibilitychange",freshness);
+  setInterval(freshness,300000);
+  freshness();
+}

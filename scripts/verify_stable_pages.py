@@ -12,15 +12,19 @@ import time
 from urllib.request import urlopen
 
 
-def verify(root, base_url, attempts=6, delay=20, fetcher=urlopen, run_reader=None, verify_final=False, verify_quotes=False):
+def verify(root, base_url, attempts=6, delay=20, fetcher=urlopen, run_reader=None, verify_final=False, verify_quotes=False, verify_home=False):
     root = pathlib.Path(root)
-    if verify_final and verify_quotes:
+    if sum((verify_final, verify_quotes, verify_home)) > 1:
         raise ValueError('PUBLICATION_SCOPE_CONFLICT')
     if verify_quotes:
         # Independent official quote publication must attest its own two files,
         # not accidentally declare success from an unrelated raw-K generation.
         expected = {name: json.loads((root / name).read_text(encoding='utf-8'))
                     for name in ('market-quotes.json', 'market-quotes-meta.json')}
+    elif verify_home:
+        from scripts.home_market_cycle import FILES, HEALTH
+        expected = {name: json.loads((root / name).read_text(encoding='utf-8'))
+                    for name in [*(p for p, _ in FILES.values()), HEALTH]}
     elif verify_final:
         # The independent FINAL publisher verifies its immutable artifact, not
         # a concurrently advancing raw-K producer's unrelated generation.
