@@ -231,6 +231,9 @@ def main():
         calendar = {}
     rows = collect_all(plan(now, calendar), now)
     for name, row in rows.items():
+        # These feeds expose data dates and sometimes observation stamps,
+        # not a verified official release instant. Do not infer one.
+        row["official_published_at"] = None
         observed = row.get("checked_date")
         if name == "cnn" and row.get("fetch") and row.get("source_updated_at"):
             age = now - instant(row["source_updated_at"])

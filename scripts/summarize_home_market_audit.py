@@ -28,7 +28,10 @@ def summarize(receipts):
                             official_source_fallback=row.get("official_source_fallback"))
             if row.get("status") == "CURRENT" and doc.get("public_verified_at") and not item["public_verified_at"]:
                 item.update(public_verified_at=doc["public_verified_at"], role=role,
-                            backup_used=role == "GITHUB_BACKUP", first_public_run=doc.get("run"))
+                            backup_used=role == "GITHUB_BACKUP", first_public_run=doc.get("run"),
+                            official_published_at=row.get("official_published_at"),
+                            pages_deploy_step_completed_at=doc.get("pages_deploy_step_completed_at"),
+                            public_pages_run_id=doc.get("public_pages_run_id"))
     for item in sessions.values():
         a, b = item["first_observed_at"], item["public_verified_at"]
         seconds = int((instant(b) - instant(a)).total_seconds()) if a and b else None

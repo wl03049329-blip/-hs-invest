@@ -113,6 +113,14 @@ class CycleTests(unittest.TestCase):
         self.assertFalse(heartbeat.public_success(report, "schedule", "43"))
         self.assertFalse(heartbeat.public_success({**report, "public_verified_at": None}, "schedule", "42"))
 
+    def test_deploy_step_timing_never_uses_run_finish_as_published_time(self):
+        at = "2026-12-01T06:39:00Z"
+        jobs = {"jobs": [{"name":"build", "conclusion":"success", "completed_at":at},
+                         {"name":"deploy", "conclusion":"success", "completed_at":at, "steps":[]}]}
+        self.assertIsNone(publisher.read_deployed_step(lambda _: jobs, "123"))
+        jobs["jobs"][1]["steps"] = [{"name":"Deploy verified artifact", "conclusion":"success", "completed_at":at}]
+        self.assertEqual(publisher.read_deployed_step(lambda _: jobs, "123"), at)
+
     @patch.object(publisher, "git", side_effect=["", "a" * 40])
     def test_duplicate_publication_has_no_pages_dispatch(self, _git):
         check = Mock(return_value=True)

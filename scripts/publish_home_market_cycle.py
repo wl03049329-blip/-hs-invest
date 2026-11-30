@@ -24,6 +24,20 @@ def pending_dispatch(api, commit):
     return None
 
 
+def read_deployed_step(api, run_id):
+    if not str(run_id or "").isdigit():
+        return None
+    try:
+        jobs = api(f"runs/{run_id}/jobs?per_page=100")["jobs"]
+        steps = [step for job in jobs if job.get("name") == "deploy" and job.get("conclusion") == "success"
+                 for step in job.get("steps", []) if step.get("name") == "Deploy verified artifact" and
+                 step.get("conclusion") == "success" and step.get("completed_at")]
+        return steps[0]["completed_at"] if len(steps) == 1 else None
+    except (OSError, ValueError, TypeError, KeyError):
+        # Timing evidence is optional; the exact public JSON proof is not.
+        return None
+
+
 def publish(report, check=verify):
     owned = {*(p for p, _ in FILES.values()), HEALTH}
     changed = set(git("status", "--porcelain", "--untracked-files=all").splitlines())
@@ -40,7 +54,8 @@ def publish(report, check=verify):
         git("push", "origin", "HEAD:refs/heads/main")
     report["candidate_commit"] = git("rev-parse", "HEAD")
     report["changes"] = sorted(paths)
-    if not check(Path.cwd(), BASE_URL, attempts=1, verify_home=True):
+    receipt = {}
+    if not check(Path.cwd(), BASE_URL, attempts=1, verify_home=True, matched_receipt=receipt):
         repo = os.environ["GITHUB_REPOSITORY"]
         api = github_api(repo, os.environ["GH_TOKEN"])
         existing = pending_dispatch(api, report["candidate_commit"])
@@ -48,9 +63,14 @@ def publish(report, check=verify):
         report["pages_dispatch_id"] = run_id
         report["pages_dispatch_reused"] = bool(existing)
         wait(api, repo, run_id)
-        if not check(Path.cwd(), BASE_URL, attempts=6, verify_home=True):
+        if not check(Path.cwd(), BASE_URL, attempts=6, verify_home=True, matched_receipt=receipt):
             raise ValueError("PUBLIC_HOME_DATA_NOT_VERIFIED")
     report["public_verified_at"] = stamp()
+    report["public_deployment_commit"] = receipt.get("deployment_commit")
+    report["public_pages_run_id"] = receipt.get("run_id")
+    token, repo = os.getenv("GH_TOKEN"), os.getenv("GITHUB_REPOSITORY")
+    report["pages_deploy_step_completed_at"] = (read_deployed_step(github_api(repo, token), receipt.get("run_id"))
+                                                if token and repo else None)
     incomplete = [name for name, row in report.get("feeds", {}).items()
                   if row.get("status") in {"UPDATE_ERROR", "DELAYED"}]
     report["incomplete_feeds"] = incomplete

@@ -12,7 +12,7 @@ import time
 from urllib.request import urlopen
 
 
-def verify(root, base_url, attempts=6, delay=20, fetcher=urlopen, run_reader=None, verify_final=False, verify_quotes=False, verify_home=False):
+def verify(root, base_url, attempts=6, delay=20, fetcher=urlopen, run_reader=None, verify_final=False, verify_quotes=False, verify_home=False, matched_receipt=None):
     root = pathlib.Path(root)
     if sum((verify_final, verify_quotes, verify_home)) > 1:
         raise ValueError('PUBLICATION_SCOPE_CONFLICT')
@@ -54,6 +54,8 @@ def verify(root, base_url, attempts=6, delay=20, fetcher=urlopen, run_reader=Non
                     if json.loads(response.read()) != payload:
                         raise ValueError('PUBLICATION_MISMATCH:' + name)
             print(json.dumps({'event': 'PUBLICATION_VERIFIED', 'files': len(expected), 'pages_commit': commit}))
+            if matched_receipt is not None:
+                matched_receipt.update(deployment_commit=commit, run_id=receipt.get("run_id"))
             return True
         except Exception as exc:
             print(json.dumps({'event': 'PUBLICATION_PENDING', 'attempt': attempt + 1, 'reason': str(exc)}))
