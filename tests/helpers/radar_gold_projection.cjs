@@ -9,6 +9,21 @@ slices.push(["let radarV4CompactFrame=","function buildRadarV2Card(","29e3fee909
 module.exports=function(source){
  const old=cp.execFileSync('git',['show',baseline+':index.html'],{maxBuffer:8e6}).toString();
  const block=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return s.slice(i,j);};
+ // V4.1.1 changes only the three reviewed market-display slices. Pin the
+ // complete candidate bytes before restoring their V4.1 baseline equivalents.
+ // The full remainder, financial modules and earlier UI pins remain checked.
+ if(source.includes('let officialTmfPosition=null;')){
+  const v41=cp.execFileSync('git',['show','5aa7a3afe508341010968fb41587a6579789abaa:index.html'],{maxBuffer:8e6}).toString();
+  for(const [a,b,pin] of [
+   ['let homeFuturesChangeAvailable=','async function loadFuturesPosition(','2184188eb7f2b3fe6027f322badd3d635e09f7b37887bb92aea0259f7c7ae52b'],
+   ['function futuresFreshnessLabel(','function setHomeQuoteStatus(','b30d17e6a4ef87c6447e7303a2a0849c25a55766b39cca98c72039ea1d993462'],
+   ['function renderChipOverview(','function switchChipTab(','31367555f7c265754f01ce0ba0da03686d3f7eb5ac00a0617a7a9e73e0201df3']
+  ]){
+   const reviewed=block(source,a,b);
+   assert.equal(crypto.createHash('sha256').update(reviewed).digest('hex'),pin,'UNREVIEWED_HOME_MARKET_SLICE: '+a);
+   source=source.replace(reviewed,()=>block(v41,a,b));
+  }
+ }
  // V4.1 is projected back to the reviewed V4.0 only at three pinned
  // presentation slices. All original V4.0 pins and the full remainder still apply.
  if(source.includes('radar-minimal-gold.css')){
