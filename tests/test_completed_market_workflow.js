@@ -15,8 +15,9 @@ assert(final.includes('--verify-final --attempts 1'),'no-op Git cannot mask an u
 assert(final.includes('gh workflow run hs-stable-pages.yml --ref main'),'FINAL publication independent of overall LIVE result');
 assert(q.includes('timeout --signal=TERM 120s node scripts/finalize_core_score_history.js'));
 assert(q.includes("grep -q 'FINALIZED_CORE_HISTORY_SOURCE_NOT_READY'"),'no fake success on source absence');
-assert(cache.includes('gh workflow run hs-stable-pages.yml --ref main'));
-assert(cache.includes('gh run watch "$found" --interval 5 --exit-status'));
+assert(cache.includes('python -m scripts.wait_for_portfolio_pages'));
+assert(!cache.includes('gh run watch'),'portfolio must not depend on the Jobs API');
+assert(cache.lastIndexOf('--verify-quotes')>cache.indexOf('python -m scripts.wait_for_portfolio_pages'),'dispatch success cannot replace public quote verification');
 assert(cache.includes('python -m scripts.verify_stable_pages'));
 assert(!/gh workflow run.*(?:recovery|packaging)/i.test(q+m));
 assert(m.includes('--repair')&&m.includes("if: github.ref == 'refs/heads/main'"));

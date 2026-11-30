@@ -1,0 +1,25 @@
+name: Portfolio Pages publication checks
+on:
+  pull_request:
+    paths:
+      - .github/workflows/portfolio-publication-checks.yml
+      - .github/workflows/update-market-quotes.yml
+      - scripts/wait_for_portfolio_pages.py
+      - scripts/verify_stable_pages.py
+      - tests/test_wait_for_portfolio_pages.py
+      - tests/test_stable_pages_publication.py
+      - tests/test_completed_market_workflow.js
+      - tests/test_portfolio_official_quote_day.js
+permissions:
+  contents: read
+jobs:
+  publication-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: |
+          python3 -B -m unittest discover -s tests -p test_wait_for_portfolio_pages.py
+          python3 -B -m unittest discover -s tests -p test_stable_pages_publication.py
+          node tests/test_completed_market_workflow.js
+          node tests/test_portfolio_official_quote_day.js
