@@ -234,7 +234,14 @@ jobs:
           "$RUNNER_TEMP/hs-browser/node_modules/.bin/playwright-core" install --with-deps chrome webkit
           NODE_PATH="$RUNNER_TEMP/hs-browser/node_modules" HS_APP_TEST_OUT="$RUNNER_TEMP/hs-final-browser" node tests/stable_app_update_browser.cjs
   build:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       !(vars.HS_HOME_MARKET_V2_ENABLED == '1' &&
+         github.event.workflow_run.event == 'schedule' &&
+         contains(fromJSON('["Update official home TAIEX close","Update official home TMF snapshot","Update futures positioning","Update official margin balance","Update CNN Fear and Greed"]'), github.event.workflow_run.name)))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

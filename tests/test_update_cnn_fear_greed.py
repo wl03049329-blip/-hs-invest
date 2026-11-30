@@ -54,6 +54,21 @@ class FakeResponse:
 
 
 class CNNFearGreedUpdaterTests(unittest.TestCase):
+    def test_source_time_never_regresses_or_rewrites_a_duplicate(self):
+        source = source_response()
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "cnn-fear-greed.json"
+            self.assertEqual(MODULE.main(out_path=out, fetcher=lambda: source), 0)
+            original = out.read_bytes()
+            self.assertEqual(MODULE.main(out_path=out, fetcher=lambda: source), 0)
+            self.assertEqual(out.read_bytes(), original)
+            source["fear_and_greed"]["score"] = 1
+            self.assertEqual(MODULE.main(out_path=out, fetcher=lambda: source), 1)
+            older = MODULE.parse_timestamp(source["fear_and_greed"]["timestamp"]) - dt.timedelta(minutes=30)
+            source["fear_and_greed"]["timestamp"] = older.isoformat()
+            self.assertEqual(MODULE.main(out_path=out, fetcher=lambda: source), 0)
+            self.assertEqual(out.read_bytes(), original)
+
     def test_history_drops_premarket_and_uses_us_date_labels(self):
         now = dt.datetime(2026, 11, 24, 14, tzinfo=dt.timezone.utc)
         response = source_response()

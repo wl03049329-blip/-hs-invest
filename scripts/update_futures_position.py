@@ -33,13 +33,20 @@ PRODUCTS = {
 }
 INSTITUTION_TYPES = ("自營商", "投信", "外資及陸資")
 TAIPEI = timezone(timedelta(hours=8))
-# Official 2026 TAIFEX non-trading dates.  Keep this deliberately small and
-# explicit rather than introducing a second calendar system for one updater.
+# TAIFEX *centralized futures market*, not the OTC clearing or stock calendar.
+# 2027: https://www.taifex.com.tw/file/taifex/CHINESE/4/2027Calendar.pdf
+# Official opening/holiday notice: 台期交字第1150003597號函.
+# February 2–3 are annotated exchange closures, before the statutory holiday.
+TAIFEX_CALENDAR_YEARS = frozenset({2026, 2027})
 TAIWAN_MARKET_HOLIDAYS = frozenset({
     "2026-01-01", "2026-02-12", "2026-02-13", "2026-02-16", "2026-02-17",
     "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-27", "2026-04-03",
     "2026-04-06", "2026-05-01", "2026-06-19", "2026-09-25", "2026-09-28",
     "2026-10-09", "2026-10-26", "2026-12-25",
+    "2027-01-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05",
+    "2027-02-08", "2027-02-09", "2027-02-10", "2027-03-01",
+    "2027-04-05", "2027-04-06", "2027-04-30", "2027-06-09",
+    "2027-09-15", "2027-09-28", "2027-10-11", "2027-10-25", "2027-12-24",
 })
 SOURCE_CURRENT = "CURRENT"
 SOURCE_NOT_READY = "SOURCE_NOT_READY"
@@ -50,12 +57,16 @@ UPDATE_FAILED = "UPDATE_FAILED"
 
 def expected_trading_date(now: datetime, holidays: frozenset[str] = TAIWAN_MARKET_HOLIDAYS) -> str:
     local = now.astimezone(TAIPEI)
+    if local.year not in TAIFEX_CALENDAR_YEARS:
+        raise ValueError("TAIFEX_CALENDAR_NOT_VERIFIED")
     day = local.date()
     if local.time() < time(15, 30):
         day -= timedelta(days=1)
-    while day.weekday() >= 5 or day.isoformat() in holidays:
+    while day.year in TAIFEX_CALENDAR_YEARS:
+        if day.weekday() < 5 and day.isoformat() not in holidays:
+            return day.isoformat()
         day -= timedelta(days=1)
-    return day.isoformat()
+    raise ValueError("TAIFEX_PREVIOUS_SESSION_NOT_VERIFIED")
 
 
 def freshness_status(expected: str, source: str, production: str) -> str:

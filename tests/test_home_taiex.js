@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const core = require("../home-taiex-core");
-const {parseReport, buildSnapshot} = require("../scripts/update_home_taiex.cjs");
+const {parseReport, buildSnapshot, collect} = require("../scripts/update_home_taiex.cjs");
 const at = "2026-11-07T01:00:00.000Z";
 const clock = Date.parse(at);
 function report(month, items) {
@@ -58,7 +58,7 @@ test("only a newer verified tuple replaces the cache; same-date revisions stay q
   assert.equal(core.select(known,{...known, close_cents:4000000, change_cents:4000000-known.previous_close_cents},after),known);
 });
 test("rejects mixed dates, missing baseline, incorrect official change and premature timestamps", () => {
-  assert.throws(()=>buildSnapshot([recent],"2026-11-06T05:00:00.000Z"),/INVALID_SNAPSHOT/);
+  assert.throws(()=>buildSnapshot([recent],"2026-11-06T05:00:00.000Z"),/MISSING_DISTINCT_BASELINE/);
   assert.throws(()=>buildSnapshot([report("2026-11",[["115/11/06","39,701.64","-1,873.08"]])],at),/BASELINE/);
   assert.throws(()=>buildSnapshot([report("2026-11",[
     ["115/11/05","41,574.72","-1,374.19"],["115/11/06","39,701.64","-1,873.09"]
@@ -67,4 +67,24 @@ test("rejects mixed dates, missing baseline, incorrect official change and prema
   assert.throws(()=>parseReport(report("2026-11",[["115/11/31","1.00","0.00"]]).bytes,"2026-11"),/DATE_ORDER/);
   assert.throws(()=>parseReport(report("2026-11",[["115/11/06","---","0.00"]]).bytes,"2026-11"),/POINT_FORMAT/);
   assert.throws(()=>parseReport(report("2026-11",[["115/11/06","1.00","0.00"],["115/11/06","1.00","0.00"]]).bytes,"2026-11"),/DATE_ORDER/);
+});
+
+test("a delayed prior-day run crosses midnight without requesting the unissued new month", async () => {
+  const calls = [];
+  const close = report("2026-11", [["115/11/27","40,000.00","0.00"],["115/11/30","41,000.00","+1,000.00"]]);
+  // 18:50 Taipei + 12 hours is the following day at 06:50.
+  const snap = await collect("2026-11-30T22:50:00.000Z", async month => {
+    calls.push(month);
+    assert.equal(month, "2026-11");
+    return close;
+  });
+  assert.deepEqual(calls, ["2026-11"]);
+  assert.equal(snap.trade_date, "2026-11-30");
+});
+
+test("a valid next-month report can be empty; a malformed report still fails closed", async () => {
+  const close = report("2026-11", [["115/11/27","40,000.00","0.00"],["115/11/30","41,000.00","+1,000.00"]]);
+  const snap = await collect("2026-12-01T08:00:00.000Z", async month => month === "2026-12" ? report(month, []) : close);
+  assert.equal(snap.trade_date, "2026-11-30");
+  await assert.rejects(collect("2026-12-01T08:00:00.000Z", async month => ({month, bytes: Buffer.from("{}")})), /INVALID_TWSE_REPORT/);
 });

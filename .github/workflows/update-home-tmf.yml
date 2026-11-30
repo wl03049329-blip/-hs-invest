@@ -24,7 +24,7 @@ jobs:
       - run: python3 -B -m unittest discover -s tests -p test_home_tmf_transport.py
       - run: node --test tests/test_home_tmf.js
   update:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.HS_HOME_MARKET_V2_ENABLED != '1')
     permissions:
       contents: write
     runs-on: ubuntu-latest

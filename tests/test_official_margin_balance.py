@@ -1,7 +1,7 @@
 import datetime as dt
 import unittest
 
-from scripts.update_official_margin_balance import board_pairs, tpex_row, trade_dates, twse_row
+from scripts.update_official_margin_balance import board_pairs, fetch_twse, tpex_row, trade_dates, twse_row
 
 
 class OfficialMargin(unittest.TestCase):
@@ -32,6 +32,26 @@ class OfficialMargin(unittest.TestCase):
         rows = {"date":"20261101","stat":"ok","tables":[{"totalCount":1,"data":[["2026/10/30"]]}]}
         with self.assertRaisesRegex(ValueError,"calendar invalid"):
             trade_dates(rows,"2026/11")
+
+    def test_official_alternate_is_only_for_transport_and_retains_date_checks(self):
+        day = dt.date(2026, 11, 5)
+        endpoints = []
+        def read(endpoint):
+            endpoints.append(endpoint)
+            if len(endpoints) == 1:
+                raise TimeoutError("temporary")
+            return {"date": "20261104", "stat": "OK"}, "a" * 64
+        with self.assertRaisesRegex(ValueError, "date/status"):
+            fetch_twse(day, read)
+        self.assertEqual(len(endpoints), 2)
+        self.assertIn("/rwd/zh/marginTrading/MI_MARGN", endpoints[1])
+        endpoints.clear()
+        def malformed(uri):
+            endpoints.append(uri)
+            raise ValueError("schema")
+        with self.assertRaisesRegex(ValueError, "schema"):
+            fetch_twse(day, malformed)
+        self.assertEqual(len(endpoints), 1)
 
 
 if __name__ == "__main__":
