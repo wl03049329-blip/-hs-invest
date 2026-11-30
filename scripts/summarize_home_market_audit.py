@@ -9,8 +9,10 @@ from .home_market_cycle import instant
 def summarize(receipts):
     sessions = {}
     for doc in sorted(receipts, key=lambda r: r.get("event_received_at", "")):
-        role = {"repository_dispatch": "RAILWAY_PRIMARY", "schedule": "GITHUB_BACKUP"}.get(doc.get("event"))
-        if (doc.get("schema") != "HS_HOME_MARKET_AUDIT_V1" or not role or doc.get("role") != role):
+        role = doc.get("role")
+        allowed = {"repository_dispatch": ("RAILWAY_PRIMARY", "CLOUDFLARE_PRIMARY"),
+                   "schedule": ("GITHUB_BACKUP",)}.get(doc.get("event"), ())
+        if doc.get("schema") != "HS_HOME_MARKET_AUDIT_V1" or role not in allowed:
             continue
         for feed, row in doc.get("feeds", {}).items():
             if row.get("closed_today") or not row.get("target"):
@@ -22,7 +24,8 @@ def summarize(receipts):
             if observed and (not item["first_observed_at"] or instant(observed) < instant(item["first_observed_at"])):
                 item.update(first_observed_at=observed, planned_at=doc.get("planned_at"),
                             run_created_at=doc.get("run_created_at"), clock_at=doc.get("clock_at"),
-                            started_at=doc.get("event_received_at"), collected_at=row.get("capture_finished_at"))
+                            started_at=doc.get("event_received_at"), collected_at=row.get("capture_finished_at"),
+                            official_source_fallback=row.get("official_source_fallback"))
             if row.get("status") == "CURRENT" and doc.get("public_verified_at") and not item["public_verified_at"]:
                 item.update(public_verified_at=doc["public_verified_at"], role=role,
                             backup_used=role == "GITHUB_BACKUP", first_public_run=doc.get("run"))

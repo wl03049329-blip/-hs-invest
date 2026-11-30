@@ -8,8 +8,11 @@ on:
       - home-taiex-display.js
       - home-tmf-core.js
       - scripts/update_cnn_fear_greed.py
+      - scripts/update_futures_position.py
+      - scripts/update_home_tmf.py
       - scripts/update_home_taiex.cjs
       - scripts/home_market_clock.py
+      - scripts/home_market_heartbeat.py
       - scripts/home_market_cycle.py
       - scripts/publish_home_market_cycle.py
       - scripts/summarize_home_market_audit.py
@@ -20,7 +23,11 @@ on:
       - tests/test_update_cnn_fear_greed.py
       - tests/test_official_margin_balance.py
       - tests/test_home_market_cycle.py
+      - tests/test_taifex_calendar_2027.py
+      - tests/test_home_market_cloudflare_clock.mjs
       - ops/home-market-clock.Dockerfile
+      - ops/cloudflare-home-market-clock.mjs
+      - ops/wrangler.home-market-clock.toml
 permissions:
   contents: read
 jobs:
@@ -33,6 +40,9 @@ jobs:
           persist-credentials: false
       - run: |
           python3 -B -m unittest discover -s tests -p test_home_market_cycle.py
+          python3 -B -m unittest discover -s tests -p test_taifex_calendar_2027.py
+          python3 -B -m unittest discover -s tests -p test_futures_source_v2.py
+          node --test tests/test_home_market_cloudflare_clock.mjs
           python3 -B -m unittest discover -s tests -p test_stable_pages_publication.py
           python3 -B -m unittest discover -s tests -p test_official_margin_balance.py
           python3 -B -m unittest discover -s tests -p test_home_tmf_transport.py

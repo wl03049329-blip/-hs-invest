@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 from scripts import home_market_clock as clock
 from scripts import home_market_cycle as cycle
+from scripts import home_market_heartbeat as heartbeat
 from scripts import publish_home_market_cycle as publisher
 from scripts.summarize_home_market_audit import summarize
 
@@ -77,11 +78,40 @@ class CycleTests(unittest.TestCase):
     def test_calendar_outage_and_unknown_day_do_not_claim_current_or_block_us(self):
         now = at("2026-12-01T15:42:00+00:00")
         empty = cycle.plan(now, {})
-        self.assertEqual(empty["tmf"]["calendar_error"], "CALENDAR_NOT_VERIFIED")
-        self.assertFalse(empty["tmf"]["fetch"])
+        self.assertEqual(empty["taiex"]["calendar_error"], "CALENDAR_NOT_VERIFIED")
+        self.assertFalse(empty["taiex"]["fetch"])
+        self.assertTrue(empty["tmf"]["fetch"])
         self.assertTrue(empty["cnn"]["fetch"])
         uncertain = cycle.plan(at("2026-12-01T16:12:00+08:00"), calendar(following=None))
-        self.assertEqual(uncertain["tmf"]["calendar_error"], "CALENDAR_NOT_VERIFIED")
+        self.assertEqual(uncertain["taiex"]["calendar_error"], "CALENDAR_NOT_VERIFIED")
+
+    def test_taifex_2027_uses_official_futures_dates_without_stock_calendar(self):
+        for day in ("2027-02-02", "2027-02-03", "2027-02-10"):
+            row = cycle.plan(at(day+"T16:30:00+08:00"), {})["tmf"]
+            self.assertTrue(row["closed_today"])
+            self.assertEqual(row["target"], "2027-02-01")
+        row = cycle.plan(at("2027-02-11T16:30:00+08:00"), {})["futures"]
+        self.assertFalse(row["closed_today"])
+        self.assertEqual(row["target"], "2027-02-11")
+
+    def test_cloudflare_source_and_monitor_are_fail_closed(self):
+        now = at("2026-12-01T06:12:15+00:00")
+        event = {"action": clock.EVENT, "client_payload": {
+            "producer": "CLOUDFLARE_PRIMARY", "slot": "2026-12-01T06:12:00Z",
+            "triggered_at": now.isoformat()}}
+        self.assertEqual(cycle.trigger(event, "repository_dispatch", now)["role"], "CLOUDFLARE_PRIMARY")
+        event["client_payload"]["producer"] = "untrusted"
+        with self.assertRaisesRegex(ValueError, "UNKNOWN_PRIMARY_CLOCK"):
+            cycle.trigger(event, "repository_dispatch", now)
+        with self.assertRaises(ValueError):
+            heartbeat.ping("https://hc-ping.com.invalid/SECRET", Mock())
+        report = {"schema": "HS_HOME_MARKET_AUDIT_V1", "event": "schedule", "run": "42",
+                  "public_verified_at": now.isoformat(), "outcome": "PUBLIC_BYTES_VERIFIED"}
+        self.assertTrue(heartbeat.public_success(report, "schedule", "42"))
+        self.assertFalse(heartbeat.public_success({**report, "incomplete_feeds": ["tmf"]}, "schedule", "42"))
+        self.assertFalse(heartbeat.public_success(report, "workflow_dispatch", "42"))
+        self.assertFalse(heartbeat.public_success(report, "schedule", "43"))
+        self.assertFalse(heartbeat.public_success({**report, "public_verified_at": None}, "schedule", "42"))
 
     @patch.object(publisher, "git", side_effect=["", "a" * 40])
     def test_duplicate_publication_has_no_pages_dispatch(self, _git):

@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
-from update_futures_position import ROOT, TAIPEI, TAIWAN_MARKET_HOLIDAYS, expected_trading_date, institutional_positions
+from update_futures_position import ROOT, TAIPEI, TAIFEX_CALENDAR_YEARS, TAIWAN_MARKET_HOLIDAYS, expected_trading_date, institutional_positions
 
 OUTPUT = ROOT / "home-tmf-net.json"
 KINDS = ("futContractsDate", "futDailyMarketReport")
@@ -140,8 +140,10 @@ def parse(day, institutional, daily):
 def previous_session(day):
     # Same reviewed TAIFEX holiday calendar as the existing futures updater.
     d = date.fromisoformat(day)
-    if d.year != 2026:
-        raise ValueError("update reviewed TAIFEX trading calendar before using a new year")
+    if d.year not in TAIFEX_CALENDAR_YEARS:
+        raise ValueError("TAIFEX_CALENDAR_NOT_VERIFIED")
+    if d.weekday() >= 5 or day in TAIWAN_MARKET_HOLIDAYS:
+        raise ValueError("TAIFEX_NON_TRADING_SESSION")
     return expected_trading_date(datetime.combine(d, datetime.min.time(), TAIPEI))
 
 

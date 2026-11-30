@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from .home_market_clock import EVENT
 from .update_cnn_fear_greed import NYSE_HOLIDAYS, NYSE_EARLY_CLOSES
-from .update_futures_position import TAIWAN_MARKET_HOLIDAYS, TAIPEI
+from .update_futures_position import TAIFEX_CALENDAR_YEARS, TAIWAN_MARKET_HOLIDAYS, TAIPEI, expected_trading_date
 
 UTC = timezone.utc
 BASE_URL = "https://wl03049329-blip.github.io/-hs-invest/"
@@ -48,13 +48,16 @@ def trigger(event, name, now):
     if name != "repository_dispatch" or event.get("action") != EVENT:
         raise ValueError("UNKNOWN_TRIGGER")
     p = event.get("client_payload") or {}
+    producer = p.get("producer", "RAILWAY_PRIMARY")
+    if producer not in ("RAILWAY_PRIMARY", "CLOUDFLARE_PRIMARY"):
+        raise ValueError("UNKNOWN_PRIMARY_CLOCK")
     slot, sent = (instant(p[k]) for k in ("slot", "triggered_at"))
     if (slot.minute not in (12, 42) or slot.second or slot.microsecond or
             not 6 <= slot.hour <= 21 or slot.weekday() >= 5 or
             not slot <= sent <= slot + timedelta(minutes=15) or
             not now - timedelta(hours=18) <= sent <= now + timedelta(seconds=30)):
         raise ValueError("INVALID_PRIMARY_SLOT")
-    return {"role": "RAILWAY_PRIMARY", "planned_at": slot.isoformat(), "clock_at": sent.isoformat()}
+    return {"role": producer, "planned_at": slot.isoformat(), "clock_at": sent.isoformat()}
 
 
 def backup_audit_slot(created_at):
@@ -86,15 +89,23 @@ def plan(now, calendar):
         today = local.date()
         completed = upcoming = None
     for feed, (start, deadline) in WINDOWS.items():
-        if completed is None or (feed in ("futures", "tmf") and today.year != 2026):
+        if feed in ("futures", "tmf") and today.year in TAIFEX_CALENDAR_YEARS:
+            # Futures have their own reviewed exchange calendar. A stock-
+            # market calendar outage must not stall a valid futures report.
+            target = expected_trading_date(now)
+            closed = today.weekday() >= 5 or today.isoformat() in TAIWAN_MARKET_HOLIDAYS
+            display = target if closed or local.time() < time(9) else today.isoformat()
+            rows[feed] = {"target": target, "display_target": display, "closed_today": closed,
+                          "deadline": datetime.combine(date.fromisoformat(display), deadline, TAIPEI).astimezone(UTC).isoformat(),
+                          "fetch": today - date.fromisoformat(target) <= timedelta(days=4)}
+            continue
+        if completed is None or feed in ("futures", "tmf"):
             rows[feed] = {"target": None, "display_target": None, "deadline": now.isoformat(),
                           "closed_today": False, "fetch": False, "calendar_error": "CALENDAR_NOT_VERIFIED"}
             continue
         # Official observed/reviewed calendar only; no inferred weekday holiday
         # certificate. The prior verified session remains available after midnight.
         scheduled_today = today in (completed, upcoming) and today.weekday() < 5
-        if feed in ("tmf", "futures"):
-            scheduled_today &= today.isoformat() not in TAIWAN_MARKET_HOLIDAYS
         target = today if scheduled_today and local.time() >= start else completed
         is_closed = not scheduled_today and (today.weekday() >= 5 or upcoming is not None and completed < today < upcoming)
         calendar_uncertain = not is_closed and not scheduled_today and local.time() >= time(9)
@@ -171,6 +182,8 @@ def collect(feed, spec, now):
                    first_observed_at=stamp() if observed == spec["target"] and candidate != before else None,
                    provider=new.get("source") or new.get("source_status", {}).get("source_provider"),
                    source_updated_at=new.get("source_updated_at"),
+                   official_source_fallback=("TWSE_MARGIN_TRANSPORT_FALLBACK" in run.stdout or
+                                             "SOURCE_FALLBACK expected_date=" in run.stdout),
                    upstream_outcome="SOURCE_NOT_READY" if observed != spec["target"] else "VERIFIED_CANDIDATE")
         return row
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
@@ -209,7 +222,7 @@ def main():
             clock["planned_at"] = backup_audit_slot(instant(run["created_at"]))
             clock["planned_time_basis"] = "INFERRED_NEAREST_CRON_NOT_PROVIDER_TIMESTAMP"
         else:
-            clock["planned_time_basis"] = "RAILWAY_CLOCK_PAYLOAD"
+            clock["planned_time_basis"] = "AUTHENTICATED_PRIMARY_CLOCK_PAYLOAD"
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         clock["run_created_at"] = None
     try:
