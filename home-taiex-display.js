@@ -3,7 +3,7 @@ function mountHomeOfficialDisplay({core,id,file,source,fields,position=false}) {
   const card = document.getElementById(id);
   if (!card || !core) return;
   const prefix = core.key + ".";
-  let snapshot = null, pending = false;
+  let snapshot = null, pending = false, announced = null;
   function local() {
     try {
       for (const key of Object.keys(localStorage)) {
@@ -38,9 +38,14 @@ function mountHomeOfficialDisplay({core,id,file,source,fields,position=false}) {
     time.title = source + "；取得時間 " + new Intl.DateTimeFormat("zh-TW", {
       timeZone: "Asia/Taipei", dateStyle: "short", timeStyle: "short"
     }).format(new Date(snapshot.retrieved_at));
-    state.textContent = verified ? "" : "沿用已驗證資料";
-    state.hidden = verified;
+    const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Taipei", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+    state.textContent = !verified ? "沿用已驗證資料" : view.date === today ? "已更新" : "最近已驗證收盤";
+    state.hidden = false;
     delta.hidden = time.hidden = false;
+    if (position && announced !== snapshot && typeof core.position === "function") {
+      announced = snapshot;
+      window.dispatchEvent(new CustomEvent("hs:home-tmf-verified", {detail: core.position(snapshot)}));
+    }
   }
   async function refresh() {
     if (pending) return;

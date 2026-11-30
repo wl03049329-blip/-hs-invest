@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 TZ = timezone(timedelta(hours=8))
 SCHEMA = "HS_OFFICIAL_MARGIN_BALANCE_V1"
 TWSE = "https://www.twse.com.tw/exchangeReport/MI_MARGN?date={compact}&selectType=ALL&response=json"
+TWSE_BACKUP = "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date={compact}&selectType=ALL&response=json"
 TPEX = "https://www.tpex.org.tw/www/zh-tw/margin/balance?date={encoded}&response=json"
 BOARD = "https://info.tpex.org.tw/api/mktInfo"
 CALENDAR = "https://www.tpex.org.tw/www/zh-tw/indexInfo/inx?date={month}%2F01&response=json"
@@ -78,6 +79,17 @@ def twse_row(payload, day, digest):
     if not amount or labels["融資(交易單位)"] != lots:
         raise ValueError("TWSE totals do not reconcile")
     return {"date": day, "amount_ntd": amount*1000, "sha256": digest}
+
+
+def fetch_twse(day, read=get):
+    compact = day.strftime("%Y%m%d")
+    try:
+        payload, digest = read(TWSE.format(compact=compact))
+    except OSError:
+        print(f"TWSE_MARGIN_TRANSPORT_FALLBACK date={day.isoformat()}")
+        payload, digest = read(TWSE_BACKUP.format(compact=compact))
+    # Route failover is not permission to bypass schema, date or table checks.
+    return twse_row(payload, day.isoformat(), digest)
 
 
 def board_pairs(payload, sessions):
@@ -176,8 +188,11 @@ def main():
                 if day in by_day or (market=="tpex" and day not in board):
                     continue
                 try:
-                    payload, digest = get((TWSE if market=="twse" else TPEX).format(compact=d.strftime("%Y%m%d"),encoded=d.strftime("%Y%%2F%m%%2F%d")))
-                    by_day[day] = twse_row(payload,day,digest) if market=="twse" else tpex_row(payload,day,digest,board,board_digest)
+                    if market == "twse":
+                        by_day[day] = fetch_twse(d)
+                    else:
+                        payload, digest = get(TPEX.format(encoded=d.strftime("%Y%%2F%m%%2F%d")))
+                        by_day[day] = tpex_row(payload,day,digest,board,board_digest)
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     failures.append(f"{market} {day}: {exc}")
                     current_failed |= d == sessions[-1]

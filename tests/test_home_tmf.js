@@ -47,7 +47,9 @@ test("homepage renders net and movement colors independently",async()=>{
   for(const [net,positionTone,label] of positions)for(const [delta,deltaTone,change] of movements){
     const x=colorFixture(net-delta,net),nodes=Object.fromEntries(["b","strong","time","[data-taiex-state],[data-tmf-state]"].map(k=>[k,{dataset:{}}]));
     const card={querySelector:k=>nodes[k],setAttribute(){}};
-    const context={window:{HSHomeTmf:{...core,valid:v=>core.valid(v,now),select:(a,b)=>core.select(a,b,now),view:v=>core.view(v,now)}},
+    const events=[];
+    const context={window:{HSHomeTmf:{...core,valid:v=>core.valid(v,now),select:(a,b)=>core.select(a,b,now),view:v=>core.view(v,now),position:v=>core.position(v,now)},dispatchEvent:event=>events.push(event)},
+      CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail;}},
       document:{getElementById:id=>id==="homeTmfRatioCard"?card:null,addEventListener(){}},
       localStorage:{getItem:()=>null,setItem(){},removeItem(){}},addEventListener(){},setInterval(){},setTimeout,clearTimeout,AbortController,
       fetch:async()=>({ok:true,json:async()=>x})};
@@ -57,6 +59,12 @@ test("homepage renders net and movement colors independently",async()=>{
     assert.equal(nodes.b.dataset.homeTone,positionTone);
     assert.equal(nodes.strong.textContent,change);
     assert.equal(nodes.strong.dataset.homeTone,deltaTone);
+    assert.equal(events.length,1);
+    assert.equal(events[0].type,"hs:home-tmf-verified");
+    assert.equal(events[0].detail.date,x.trade_date);
+    assert.equal(events[0].detail.net,net);
+    assert.equal(events[0].detail.net_change,delta);
+    assert.equal(events[0].detail.long-events[0].detail.short,net);
   }
 });
 test("settlement exclusion retains and reconciles official market total",()=>{

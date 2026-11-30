@@ -2575,6 +2575,11 @@ async function refreshLiveQuotes({force=false}={}){
 let livePublicQuotes=new Map(),liveMarketCacheVersion="",liveCanonicalCoreSnapshots=[],archivedIntradayCoreSnapshots=[],archivedIntradayCoreState={status:"NOT_LOADED",trading_date:"",last_success_at:null,last_attempt_at:null,error:null},liveCoreSourceState={source:"legacy",status:"UNAVAILABLE",reason:null,snapshots:[],market_state:"UNAVAILABLE",trading_date:""};
 async function loadMarketOverview(options={}){return refreshLiveQuotes(options)}
 let homeFuturesChangeAvailable=false,homeFuturesRefreshFailed=false;
+let officialTmfPosition=null;
+window.addEventListener("hs:home-tmf-verified",event=>{
+  officialTmfPosition=event.detail;
+  renderFuturesPosition();
+});
 async function loadFuturesPosition(){
   const previous=futuresPosition;
   try{
@@ -2598,25 +2603,29 @@ function positionCard(title,subtitle,item,changeAvailable){
 }
 function futuresFreshnessLabel(position){
   const state=position?.sourceStatus?.freshness;
+  if(homeFuturesRefreshFailed)return"更新異常｜沿用已驗證資料";
   if(state==="SOURCE_NOT_READY")return"官方待更新";
-  if(state==="SOURCE_FALLBACK")return"官方備援來源";
   if(state==="UPDATE_FAILED"||state==="SOURCE_CONFLICT")return"更新異常";
-  return"最新";
+  if(position?.dataDate!==HSDataFreshnessCore.taipeiDate())return"最近已驗證收盤";
+  return state==="SOURCE_FALLBACK"?"已更新｜官方備援":"已更新";
 }
 function renderFuturesPosition(){
   if(!futuresPosition){
-    $("#futuresPositionContent").innerHTML='<div class="newsEmpty sentimentUnavailable">期貨籌碼暫時無法取得，未以 0 代替。</div>';
+    $("#futuresPositionContent").innerHTML='<div class="newsEmpty sentimentUnavailable">外資與小台資料暫時無法取得，未以 0 代替。</div>'+
+      (officialTmfPosition?positionCard("微型臺指期貨 TMF","非三大法人部位推估｜"+officialTmfPosition.date,officialTmfPosition,true):"");
     renderChipOverview();
     return;
   }
   const f=futuresPosition,aligned=f.sourceStatus?.aligned===true;
   if(!aligned){
-    $("#futuresPositionContent").innerHTML='<div class="newsEmpty sentimentUnavailable">資料口徑無法對齊</div>';
+    $("#futuresPositionContent").innerHTML='<div class="newsEmpty sentimentUnavailable">外資與小台資料口徑無法對齊</div>'+
+      (officialTmfPosition?positionCard("微型臺指期貨 TMF","非三大法人部位推估｜"+officialTmfPosition.date,officialTmfPosition,true):"");
+    renderChipOverview();
     renderChipOverview();
     return;
   }
   const changeAvailable=f.sourceStatus?.net_change_available===true,freshness=futuresFreshnessLabel(f);
-  $("#futuresPositionContent").innerHTML=`<p class="dataSourceNote">盤後資料｜${esc(freshness)}｜資料日期 ${esc(f.dataDate)}｜更新 ${esc(formatHomeQuoteTime(f.updatedAt))}</p><div class="futuresPositionGrid">${positionCard("外資臺股期貨部位","期交所外資及陸資未平倉",f.foreign_tx,changeAvailable)}${positionCard("小型臺指期貨 MTX","非三大法人部位推估",f.estimated_non_institutional_mtx,changeAvailable)}${positionCard("微型臺指期貨 TMF","非三大法人部位推估",f.estimated_non_institutional_tmf,changeAvailable)}</div><details class="methodFold"><summary>方法說明與推估口徑</summary><p class="futuresMethod">市場常稱為散戶部位，但此數值為全市場扣除三大法人後的推估，不等同官方公布的純自然人持倉。${esc(f.methodology)}</p></details>`;
+  $("#futuresPositionContent").innerHTML=`<p class="dataSourceNote">外資／小台盤後資料｜${esc(freshness)}｜資料日期 ${esc(f.dataDate)}｜更新 ${esc(formatHomeQuoteTime(f.updatedAt))}</p><div class="futuresPositionGrid">${positionCard("外資臺股期貨部位","期交所外資及陸資未平倉",f.foreign_tx,changeAvailable)}${positionCard("小型臺指期貨 MTX","非三大法人部位推估",f.estimated_non_institutional_mtx,changeAvailable)}${officialTmfPosition?positionCard("微型臺指期貨 TMF","非三大法人部位推估｜"+officialTmfPosition.date,officialTmfPosition,true):'<p class="dataSourceNote">微台等待已核驗報表</p>'}</div><details class="methodFold"><summary>方法說明與推估口徑</summary><p class="futuresMethod">市場常稱為散戶部位，但此數值為全市場扣除三大法人後的推估，不等同官方公布的純自然人持倉。${esc(f.methodology)}</p></details>`;
   renderChipOverview();
 }
 function setHomeQuoteStatus(text,isError=false){
@@ -4869,10 +4878,10 @@ function renderSentiment(){
 }
 function renderChipOverview(){
   const target=$("#chipOverviewContent");if(!target)return;
-  const cnnView=cnnGaugePresentation(),cnn=cnnView.cnn,foreign=futuresPosition?.foreign_tx,tmf=futuresPosition?.estimated_non_institutional_tmf;
+  const cnnView=cnnGaugePresentation(),cnn=cnnView.cnn,foreign=futuresPosition?.foreign_tx,tmf=officialTmfPosition;
   const card=(tab,title,value,status)=>`<button class="chipOverviewCard" type="button" data-chip-jump="${tab}" aria-label="查看${esc(title)}詳細資料"><span>${esc(title)}</span><b>${esc(value)}</b><small>${esc(status)}</small></button>`;
   const risk=marketChip.marginRisk,values=HSMarginRiskCore.displayValues(risk),tmfRatio=Number.isFinite(tmf?.long)&&tmf.long>=0&&Number.isFinite(tmf?.short)&&tmf.short>0?tmf.long/tmf.short:null;
-  target.innerHTML=`<div class="chipOverviewGrid">${card("margin","台股融資餘額",Number.isFinite(values.financingPrincipal)?formatYi(values.financingPrincipal):"資料暫缺",risk?`盤後 ${values.dataDate}`:"不以 0 代替")}${card("margin","市場推估融資維持率",Number.isFinite(values.maintenanceRatio)?`${fmt(values.maintenanceRatio)}%`:"資料暫缺",`${maintenanceDisplayLabel(values.maintenanceRatio)}｜${values.dataDate||"待更新"}`)}${card("mood","美股 CNN 情緒",HSCnnGauge.format(cnn?.score),`${cnn?.label||"資料暫缺"}｜${cnnPresentationCaption(cnnView)}`)}${card("futures","外資台指期淨空單",Number.isFinite(foreign?.net)?`${foreign.net<0?"淨空":"淨多"} ${fmt(Math.abs(foreign.net))} 口`:"資料暫缺",futuresPosition?`資料日期 ${futuresPosition.dataDate}`:"盤後更新")}${card("futures","微台散戶多空比",Number.isFinite(tmfRatio)?tmfRatio.toFixed(2):"資料暫缺",Number.isFinite(tmfRatio)?`${tmfRatio>1.1?"偏多":tmfRatio<.9?"偏空":"中性"}｜${futuresPosition?.dataDate||"待更新"}`:"不以 0 代替")}</div><p class="chipOverviewConclusion">${esc(combinedSentimentConclusion())}</p><div class="freshnessLegend" aria-label="資料狀態圖例"><span><i class="latest"></i>最新</span><span><i class="stale"></i>沿用舊資料</span><span><i class="waiting"></i>待更新</span><span><i class="failed"></i>更新失敗</span></div>`;
+  target.innerHTML=`<div class="chipOverviewGrid">${card("margin","台股融資餘額",Number.isFinite(values.financingPrincipal)?formatYi(values.financingPrincipal):"資料暫缺",risk?`盤後 ${values.dataDate}`:"不以 0 代替")}${card("margin","市場推估融資維持率",Number.isFinite(values.maintenanceRatio)?`${fmt(values.maintenanceRatio)}%`:"資料暫缺",`${maintenanceDisplayLabel(values.maintenanceRatio)}｜${values.dataDate||"待更新"}`)}${card("mood","美股 CNN 情緒",HSCnnGauge.format(cnn?.score),`${cnn?.label||"資料暫缺"}｜${cnnPresentationCaption(cnnView)}`)}${card("futures","外資台指期淨空單",Number.isFinite(foreign?.net)?`${foreign.net<0?"淨空":"淨多"} ${fmt(Math.abs(foreign.net))} 口`:"資料暫缺",futuresPosition?`資料日期 ${futuresPosition.dataDate}`:"盤後更新")}${card("futures","微台散戶多空比",Number.isFinite(tmfRatio)?tmfRatio.toFixed(2):"資料暫缺",Number.isFinite(tmfRatio)?`${tmfRatio>1.1?"偏多":tmfRatio<.9?"偏空":"中性"}｜${tmf.date}`:"不以 0 代替")}</div><p class="chipOverviewConclusion">${esc(combinedSentimentConclusion())}</p><div class="freshnessLegend" aria-label="資料狀態圖例"><span><i class="latest"></i>最新</span><span><i class="stale"></i>沿用舊資料</span><span><i class="waiting"></i>待更新</span><span><i class="failed"></i>更新失敗</span></div>`;
   const cnnCard=target.querySelector('[data-chip-jump="mood"]');if(cnnCard){cnnCard.dataset.cnnState=cnnView.state;cnnCard.title=cnnPresentationCaption(cnnView);}
   document.querySelectorAll("[data-chip-jump]").forEach(button=>button.addEventListener("click",()=>switchChipTab(button.dataset.chipJump)));
 }
