@@ -79,25 +79,37 @@ def taiwan_days(now, calendar):
 
 def plan(now, calendar):
     local = now.astimezone(TAIPEI)
-    today, completed, upcoming = taiwan_days(now, calendar)
     rows = {}
+    try:
+        today, completed, upcoming = taiwan_days(now, calendar)
+    except (TypeError, ValueError, KeyError):
+        today = local.date()
+        completed = upcoming = None
     for feed, (start, deadline) in WINDOWS.items():
+        if completed is None or (feed in ("futures", "tmf") and today.year != 2026):
+            rows[feed] = {"target": None, "display_target": None, "deadline": now.isoformat(),
+                          "closed_today": False, "fetch": False, "calendar_error": "CALENDAR_NOT_VERIFIED"}
+            continue
         # Official observed/reviewed calendar only; no inferred weekday holiday
         # certificate. The prior verified session remains available after midnight.
         scheduled_today = today in (completed, upcoming) and today.weekday() < 5
         if feed in ("tmf", "futures"):
-            scheduled_today &= today.year == 2026 and today.isoformat() not in TAIWAN_MARKET_HOLIDAYS
+            scheduled_today &= today.isoformat() not in TAIWAN_MARKET_HOLIDAYS
         target = today if scheduled_today and local.time() >= start else completed
         is_closed = not scheduled_today and (today.weekday() >= 5 or upcoming is not None and completed < today < upcoming)
+        calendar_uncertain = not is_closed and not scheduled_today and local.time() >= time(9)
         display = today if scheduled_today and local.time() >= time(9) else target
         rows[feed] = {"target": target.isoformat(),
                       "display_target": display.isoformat(),
                       "deadline": datetime.combine(display, deadline, TAIPEI).astimezone(UTC).isoformat(),
-                      "closed_today": bool(is_closed), "fetch": bool(target == today or today - target <= timedelta(days=4))}
+                      "closed_today": bool(is_closed), "fetch": bool(target == today or today - target <= timedelta(days=4)),
+                      "calendar_error": "CALENDAR_NOT_VERIFIED" if calendar_uncertain else None}
     us = now.astimezone(ZoneInfo("America/New_York"))
     d = us.date()
     if d.year not in NYSE_HOLIDAYS:
-        raise ValueError("NYSE_CALENDAR_NOT_VERIFIED")
+        rows["cnn"] = {"target": None, "deadline": now.isoformat(), "closed_today": False,
+                       "fetch": False, "calendar_error": "NYSE_CALENDAR_NOT_VERIFIED"}
+        return rows
     closed = d.weekday() >= 5 or d.isoformat()[5:] in NYSE_HOLIDAYS[d.year].split()
     close = datetime.combine(d, time(13 if d.isoformat() in NYSE_EARLY_CLOSES else 16), us.tzinfo)
     rows["cnn"] = {"target": d.isoformat(),
@@ -133,6 +145,8 @@ def collect(feed, spec, now):
     old_day = current_date(feed, old)
     row = {"path": path, **spec, "established": old_day, "started_at": stamp()}
     try:
+        if spec.get("calendar_error"):
+            raise ValueError(spec["calendar_error"])
         fresh_cnn = (feed == "cnn" and old_day == spec["target"] and
                      timedelta(0) <= now - instant(old["source_updated_at"]) < timedelta(minutes=24))
         if not spec["fetch"] or (feed != "cnn" and old_day == spec["target"]) or fresh_cnn:
@@ -198,12 +212,16 @@ def main():
             clock["planned_time_basis"] = "RAILWAY_CLOCK_PAYLOAD"
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         clock["run_created_at"] = None
-    calendar = json.loads(Path("data/radar-history/status-v1.json").read_text(encoding="utf-8"))
+    try:
+        calendar = json.loads(Path("data/radar-history/status-v1.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        calendar = {}
     rows = collect_all(plan(now, calendar), now)
     for name, row in rows.items():
         observed = row.get("checked_date")
         if name == "cnn" and row.get("fetch") and row.get("source_updated_at"):
-            if now - instant(row["source_updated_at"]) > timedelta(minutes=45):
+            age = now - instant(row["source_updated_at"])
+            if age < -timedelta(minutes=5) or age > timedelta(minutes=45):
                 observed = None
         row["status"] = classify(row, observed, row.get("error"), now, public_ok=True)
     # Write semantic transitions, not a new timestamp/tick on every deploy.

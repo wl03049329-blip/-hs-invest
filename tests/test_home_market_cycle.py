@@ -74,6 +74,15 @@ class CycleTests(unittest.TestCase):
         self.assertEqual(reports["tmf"]["error"], "TimeoutError")
         self.assertEqual(reports["taiex"]["checked_date"], "2026-12-01")
 
+    def test_calendar_outage_and_unknown_day_do_not_claim_current_or_block_us(self):
+        now = at("2026-12-01T15:42:00+00:00")
+        empty = cycle.plan(now, {})
+        self.assertEqual(empty["tmf"]["calendar_error"], "CALENDAR_NOT_VERIFIED")
+        self.assertFalse(empty["tmf"]["fetch"])
+        self.assertTrue(empty["cnn"]["fetch"])
+        uncertain = cycle.plan(at("2026-12-01T16:12:00+08:00"), calendar(following=None))
+        self.assertEqual(uncertain["tmf"]["calendar_error"], "CALENDAR_NOT_VERIFIED")
+
     @patch.object(publisher, "git", side_effect=["", "a" * 40])
     def test_duplicate_publication_has_no_pages_dispatch(self, _git):
         check = Mock(return_value=True)

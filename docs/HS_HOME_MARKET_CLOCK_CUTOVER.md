@@ -13,3 +13,4 @@ Cutover gates:
 5. To back out, disable the Railway clock and set `HS_HOME_MARKET_V2_ENABLED` to `0` so the original cron jobs resume. Use a normal revert PR if required. Preserve current market JSON, identity and device storage.
 
 No release or SLA is implied merely by a green PR check. Watch specifically for concurrent main updates, total missed schedules, baseline calendar uncertainty, official transport failures and gaps in the CNN session cadence.
+The existing TAIFEX updater's reviewed holiday list is limited to 2026. The coordinator refuses to advertise TAIFEX data as current once that calendar coverage expires; extend the reviewed calendar before relying on it in 2027.
