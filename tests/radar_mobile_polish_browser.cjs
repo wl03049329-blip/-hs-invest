@@ -155,7 +155,10 @@ async function run(browser, engine, site, variant, width) {
     await chart.locator('.radarHistoryReadout time[datetime="'+formal.date+'"]').waitFor();
     await chart.locator('[data-history-range="60D"]').click();
     await chart.locator('[data-history-range="120D"]').click();
-    await audit('chart',sel+'[data-v41-chart] :is(time,.radarHistoryReadout b,.radarHistoryExtrema b)','.radarHistoryV2');
+    await audit('chart',sel+'[data-v41-chart] :is(time,.radarHistoryReadout b,.radarHistoryExtrema b,[data-readout-change],[data-v41-selected-delta])','.radarHistoryV2');
+    const chartScroll = await chart.evaluate(el=>({left:el.scrollLeft,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}));
+    stages.chartScroll=chartScroll;
+    if(after)assert.equal(chartScroll.left,0,'range focus shifted the whole chart card');
     const chartBox = await chart.locator('.radarHistoryRanges').evaluate(el=>{
       const b=el.getBoundingClientRect();
       return Array.from(el.querySelectorAll('button'),button=>{

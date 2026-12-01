@@ -168,3 +168,12 @@
   #signals[data-luxury-gold] .radarGoldInstrument .radarLongIdentityRow {grid-template-columns:auto minmax(0,1fr)}
   #signals[data-luxury-gold] .radarGoldBadge {grid-column:1/-1;justify-self:start}
 }
+@media(max-width:340px) {
+  /* A focus scroll must not shift the embedded chart card sideways in WebKit. */
+  #signals[data-luxury-gold] .radarHistoryV2[data-v41-chart]:not(.radarHistoryFullscreen) {overflow:clip}
+  /* The price delta includes two signed values; give them a full-width row. */
+  [data-v41-chart] .radarV41Readout .radarV41RangeValues {grid-template-columns:minmax(0,1fr);gap:7px}
+  [data-v41-chart] .radarV41Readout .radarV41RangeValues>div+div {
+    border-inline-start:0;border-block-start:1px solid var(--hs41-line);padding:7px 0 0;
+  }
+}
