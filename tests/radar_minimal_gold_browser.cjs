@@ -96,7 +96,8 @@ async function measure(b,name,width,site,kind){
    // across panes. Here use the same supported detail navigation to capture a
    // specific non-formal session without baseline scroll/raster timing noise.
    await chart.locator('.radarHistoryReadout time[datetime="2026-11-17"]').waitFor();
-   if(kind==='after')await chart.locator('.radarV41Transactions summary').click();
+   const transactionTools=chart.locator('.radarV41Transactions');
+   if(await transactionTools.count() && !(await transactionTools.evaluate(el=>el.open)))await transactionTools.locator('summary').click();
    await chart.locator('[data-history-action=details]').click();
    const sheet=p.locator('.radarHistorySheet[open]');
    await sheet.locator('[data-sheet-action=previous]').click();

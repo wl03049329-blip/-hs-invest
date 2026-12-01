@@ -1,0 +1,55 @@
+name: Radar mobile UI verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - radar-minimal-gold.css
+      - tests/radar_mobile_polish_browser.cjs
+      - tests/radar_minimal_gold_browser.cjs
+      - .github/workflows/radar-mobile-polish.yml
+permissions:
+  contents: read
+jobs:
+  browser:
+    name: Radar layout and Stable App PWA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build both versions with the PR merge ref's exact base data
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/hs-polish-base" "$(git rev-parse HEAD^1)"
+          (cd "$RUNNER_TEMP/hs-polish-base" && GITHUB_SHA="$(git rev-parse HEAD)" node scripts/build_stable_app.cjs "$RUNNER_TEMP/hs-before")
+          node scripts/build_stable_app.cjs "$RUNNER_TEMP/hs-after"
+      - name: Set up the two browser engines
+        timeout-minutes: 6
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hs-browser" playwright-core@1.62.1
+          google-chrome --version
+          "$RUNNER_TEMP/hs-browser/node_modules/.bin/playwright-core" install --with-deps webkit
+          echo "NODE_PATH=$RUNNER_TEMP/hs-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Verify all viewport layouts
+        timeout-minutes: 5
+        run: |
+          node tests/radar_mobile_polish_browser.cjs "$RUNNER_TEMP/hs-before" "$RUNNER_TEMP/hs-after" "$RUNNER_TEMP/hs-polish-evidence/layout"
+      - name: Verify both engines' chart interactions
+        timeout-minutes: 5
+        run: |
+          HS_V41_WIDTHS=390 node tests/radar_minimal_gold_browser.cjs "$RUNNER_TEMP/hs-before" "$RUNNER_TEMP/hs-after" "$RUNNER_TEMP/hs-polish-evidence/chart"
+      - name: Verify Stable App PWA update and lifecycle
+        timeout-minutes: 12
+        run: |
+          HS_APP_TEST_OUT="$RUNNER_TEMP/hs-polish-evidence/pwa" node tests/stable_app_update_browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: radar-mobile-polish-evidence
+          path: |
+            ${{ runner.temp }}/hs-polish-evidence/layout
+            ${{ runner.temp }}/hs-polish-evidence/chart
+            ${{ runner.temp }}/hs-polish-evidence/pwa/results.json
+            ${{ runner.temp }}/hs-polish-evidence/pwa/partial.json
+          retention-days: 14
