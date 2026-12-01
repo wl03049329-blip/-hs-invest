@@ -1,10 +1,11 @@
 /* V4.1 presentation tokens: only Radar, its fullscreen chart shell, and bottom nav. */
 :is(#signals[data-luxury-gold], .radarHistoryFullscreen[data-v41-chart], .bottomNav) {
-  --hs41-bg:#0D0D0D; --hs41-card:#171717; --hs41-raised:#1D1D1D;
+  --hs41-bg:#0B0B0C; --hs41-card:#19191B; --hs41-raised:#222224;
   --hs41-gold:#E9C875; --hs41-title:#F5F2EB; --hs41-text:#C5C5C5;
-  --hs41-muted:#A6A6A6; --hs41-line:#303030; --hs41-up:#F07878;
+  --hs41-muted:#A6A6A6; --hs41-line:#40382B; --hs41-up:#F07878;
   --hs41-down:#52C99A; --hs41-risk:#D9A16B;
-  --hs41-pad:clamp(14px,4vw,20px); --hs41-radius:18px;
+  --hs41-pad:clamp(16px,4.5vw,20px); --hs41-gap:14px; --hs41-radius:18px;
+  --hs41-surface:linear-gradient(145deg,#202022,var(--hs41-card) 55%);
   --hs41-font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;
   font-family:var(--hs41-font);font-variant-numeric:tabular-nums;
 }
@@ -15,9 +16,10 @@
   color:var(--hs41-title);background:var(--hs41-bg);
 }
 #signals[data-luxury-gold] :is(.radarPageHeader,.radarTodayFocus,.radarOverviewPanel,.radarEventCenter,.radarLongCard,.radarV4Card,[data-radar-v4-fold],:where(#watchPanel) .watchDiagnosticCard) {
-  background:var(--hs41-card);border:1px solid var(--hs41-line);border-radius:var(--hs41-radius);box-shadow:none;
+  background:var(--hs41-surface);border:1px solid var(--hs41-line);border-radius:var(--hs41-radius);box-shadow:inset 0 1px #f5e3cc08;
 }
-#signals[data-luxury-gold] .radarPageHeader {padding:12px 0 16px;margin:0;background:none;border:0}
+#signals[data-luxury-gold]>.radarPageHeader {padding:var(--hs41-pad);margin:0 0 var(--hs41-gap)}
+#signals[data-luxury-gold]>.radarModeLauncher {margin-block-start:0}
 #signals[data-luxury-gold] .radarPageHeader::before {content:"HS / LUXURY GOLD";font-size:.75rem;color:var(--hs41-muted);letter-spacing:.14em}
 #signals[data-luxury-gold] .radarPageHeader h2 {font-size:clamp(1.625rem,7vw,1.875rem);letter-spacing:.02em}
 #signals[data-luxury-gold] .radarPageHeader .radarPageUpdate {padding-top:0;border:0;font-size:.8125rem;line-height:1.55;color:var(--hs41-muted)}
@@ -35,15 +37,27 @@
 #signals[data-luxury-gold] :is(.radarGoldCounts small,.radarGoldEvent small,#radarGoldFinalDate) {font-size:.8125rem}
 #signals[data-luxury-gold] .radarGoldEvent {background:transparent;border:0;border-top:1px solid var(--hs41-line);border-radius:0}
 #signals[data-luxury-gold] :is(.radarGoldEvent b,.radarGoldInstrument footer strong,.radarEventCenter>summary) {color:var(--hs41-title)}
-#signals[data-luxury-gold] .radarOverviewPanel {padding:12px 0 0;background:none;border:0}
+#signals[data-luxury-gold] :is(.radarTodayFocus,.radarOverviewPanel,.radarEventCenter) {padding:var(--hs41-pad);margin-block:0 var(--hs41-gap)}
+#signals[data-luxury-gold] #watchPanel .watchDiagnosticCard {padding:var(--hs41-pad)}
+#signals[data-luxury-gold] .radarOverviewTitle {margin-block-end:12px}
+#signals[data-luxury-gold] #radarOverviewSwing {padding:0;border:0;background:none;box-shadow:none}
 #signals[data-luxury-gold] .radarGoldInstrument {padding:var(--hs41-pad)}
-#signals[data-luxury-gold] .radarOverviewLong {gap:16px}
+#signals[data-luxury-gold] .radarOverviewLong {gap:var(--hs41-gap)!important} /* formal theme sets the inherited gap with !important */
+#signals[data-luxury-gold] .radarGoldMetrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+#signals[data-luxury-gold] .radarGoldMetrics>span:last-child b {font-size:clamp(1.25rem,5.9vw,1.875rem)}
+#signals[data-luxury-gold] #radarOverview .radarLongIdentity small {white-space:normal;overflow-wrap:anywhere}
 #signals[data-luxury-gold] .radarGoldBadge {background:#292319;border-color:transparent;color:var(--hs41-gold);font-size:.75rem}
 #signals[data-luxury-gold] .radarGoldMetrics>span:last-child {border-color:var(--hs41-line)}
 #signals[data-luxury-gold] .radarGoldInstrument footer {font-size:.8125rem}
 #signals[data-luxury-gold] .radarGoldMeter,
 #signals[data-luxury-gold] .radarGoldMeter::-webkit-meter-bar {background:var(--hs41-line);border:0}
 #signals[data-luxury-gold] .radarGoldMeter::-webkit-meter-optimum-value {background:var(--hs41-gold)}
+#signals[data-luxury-gold] .signalCard.radarMobileV4.is-selected {
+  border:0;background:transparent;box-shadow:none;
+}
+#signals[data-luxury-gold] .radarMobileV4.is-selected>.signalCardDetails {
+  border:0;background:transparent;padding:0;
+}
 #signals[data-luxury-gold] .radarV4Toolbar {
   gap:5px 8px;padding:6px;background:var(--hs41-bg);border-color:var(--hs41-line);box-shadow:none;backdrop-filter:none;z-index:5;
 }
@@ -52,11 +66,12 @@
   display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:2px 8px;white-space:normal;text-align:start;
   overflow:visible;text-overflow:clip;padding:4px 9px;line-height:1.35;
 }
-#signals[data-luxury-gold] .radarV4Toolbar [data-radar-v4-action=picker] span {min-width:0;overflow-wrap:anywhere}
+#signals[data-luxury-gold] .radarV4Toolbar [data-radar-v4-action=picker] span {min-width:0;overflow-wrap:normal;word-break:normal}
 #signals[data-luxury-gold] .radarV4Toolbar [data-radar-v4-action=picker] small {margin-inline-start:auto;color:var(--hs41-muted)}
 #signals[data-luxury-gold] .radarV4Toolbar.is-compact {padding-block:3px}
 #signals[data-luxury-gold] .radarV4Toolbar.is-compact nav button {min-height:44px}
-#signals[data-luxury-gold] [data-radar-v4-pane]>.radarV4Card {padding:var(--hs41-pad);margin-block:0 16px}
+#signals[data-luxury-gold] .radarV4Toolbar {margin-block-end:var(--hs41-gap)}
+#signals[data-luxury-gold] [data-radar-v4-pane]>.radarV4Card {padding:var(--hs41-pad);margin-block:0 var(--hs41-gap)}
 #signals[data-luxury-gold] .radarV41Heading {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:4px 10px}
 #signals[data-luxury-gold] .radarV41Heading :is(time,small),#signals[data-luxury-gold] .radarV41Opportunity footer {color:var(--hs41-muted);font-size:.8125rem}
 #signals[data-luxury-gold] .radarV4Score {display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 12px;margin-block:8px 0}
@@ -78,16 +93,24 @@
 #signals[data-luxury-gold] .radarV41Reading.radarV4Risk h4 {color:var(--hs41-risk)}
 #signals[data-luxury-gold] .radarV41Opportunity footer {border-top:1px solid var(--hs41-line);padding-top:10px;line-height:1.55}
 #signals[data-luxury-gold] .radarV41Opportunity footer [hidden] {display:none}
-#signals[data-luxury-gold] [data-radar-v4-fold] {padding:var(--hs41-pad);margin-block:0 16px}
+#signals[data-luxury-gold] [data-radar-v4-fold] {padding:var(--hs41-pad);margin-block:0 var(--hs41-gap)}
 #signals[data-luxury-gold] [data-radar-v4-fold]>summary {color:var(--hs41-title);min-height:44px;font-size:1rem}
 #signals[data-luxury-gold] [data-radar-v4-fold]>summary small {color:var(--hs41-muted);font-size:.875rem;line-height:1.5}
 #signals[data-luxury-gold] :is(.radarWhyScore,.radarFactorCardV32) {background:none;border:0;box-shadow:none;padding-inline:0}
-#signals[data-luxury-gold] .radarFactorCardV32 {border-bottom:1px solid var(--hs41-line);border-radius:0;padding-block:9px}
+#signals[data-luxury-gold] .radarFactorCardV32 {border-bottom:1px solid var(--hs41-line);border-radius:0;padding-block:12px}
+#signals[data-luxury-gold] .radarExplainLead {grid-template-columns:minmax(max-content,.38fr) minmax(0,1fr);background:var(--hs41-raised);border-color:var(--hs41-line);border-radius:12px}
+#signals[data-luxury-gold] .radarExplainScore {border-color:var(--hs41-line)}
+#signals[data-luxury-gold] .radarExplainScore b {color:var(--hs41-gold);font-size:clamp(1.75rem,8vw,2.5rem);line-height:1.1}
+#signals[data-luxury-gold] .radarFactorHeaderV32 {flex-wrap:wrap;gap:5px 12px}
+#signals[data-luxury-gold] .radarFactorHeaderV32>span:last-child {flex:none}
+#signals[data-luxury-gold] .radarExplainDisplayChange>span {min-width:0;flex-wrap:wrap;gap:3px 8px}
+#signals[data-luxury-gold] .watchDiagnosticPrice {flex-wrap:wrap}
 #signals[data-luxury-gold] .radarFactorContributionTrack {display:block;width:100%;height:8px;border:0}
 #signals[data-luxury-gold] .radarFactorContributionTrack::-webkit-meter-bar {background:var(--hs41-line);border:0}
 #signals[data-luxury-gold] .radarFactorContributionTrack::-webkit-meter-optimum-value {background:var(--hs41-gold)}
 #signals[data-luxury-gold] .radarV41FactorInfo>summary {display:flex;align-items:center;min-height:44px;color:var(--hs41-muted);font-size:.875rem}
-#signals[data-luxury-gold] #radarGoldLeverage .lradar-v3-gauge {background:var(--hs41-raised);border-color:var(--hs41-line);color:var(--hs41-title)}
+#signals[data-luxury-gold] #radarGoldLeverage .lradar-v3-gauge {padding:var(--hs41-pad);background:var(--hs41-raised);border-color:var(--hs41-line);color:var(--hs41-title)}
+#signals[data-luxury-gold] #radarGoldLeverage .lradar-v3-grid {gap:var(--hs41-gap)}
 :is(#signals [data-v41-chart],.radarHistoryFullscreen[data-v41-chart]) {
   color:var(--hs41-title);background:var(--hs41-card);
 }
@@ -117,12 +140,31 @@
 [data-v41-chart] :is(.radarV41Transactions,.radarV41Source,.radarV41Help,.radarHistorySettings,.radarHistoryCustom) {border:0;border-block-start:1px solid var(--hs41-line);border-radius:0;background:none;padding:0;margin-block:7px}
 [data-v41-chart] :is(.radarV41Transactions,.radarV41Source,.radarV41Help,.radarHistorySettings,.radarHistoryCustom)>summary {min-height:44px;line-height:1.5;padding-block:10px;color:var(--hs41-title);font-size:.9375rem;cursor:pointer}
 [data-v41-chart] :is(.radarV41Source,.radarV41Help) p {color:var(--hs41-muted);font-size:.8125rem;line-height:1.55;overflow-wrap:anywhere}
+/* Keep data tokens atomic, not prose. Let their surrounding flex/grid rows reflow. */
+#signals[data-luxury-gold] :is(time,.radarLongIdentity b,.radarGoldMetrics b,.radarGoldEvent b,.radarV4Score strong,
+  .radarV41Quotes b,.radarExplainScore b,.radarFactorHeaderV32>span:last-child,.radarExplainAttribution b,
+  .radarExplainTotals b,.radarFactorMetricV32 strong,.watchDiagnosticCard>header b,.watchC4Score>b,
+  .radarExplainDisplayChange :is(small,b,strong),
+  .watchDiagnosticPrice :is(b,.up,.down),.radarGoldWatchDepth b,.watchDiagnosticMetrics dd,.lradar-v3-gauge>strong,
+  .radarV4Toolbar [data-radar-v4-action=picker] b),
+[data-v41-chart] :is(time,.radarV41RangeValues b,.radarHistoryExtrema b,.radarHistoryPrice b,[data-readout-change],[data-v41-selected-delta]) {
+  white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;
+}
 .bottomNav.bottomNav {background:var(--hs41-bg)!important;border-color:var(--hs41-line)!important;box-shadow:none!important}
 .bottomNav .bottomNavButton {min-height:44px;color:var(--hs41-muted)!important;text-shadow:none!important;font-weight:600!important}
 .bottomNav .bottomNavButton svg {width:21px;height:21px;color:inherit!important;filter:none!important}
 .bottomNav .bottomNavButton.active {color:var(--hs41-gold)!important;background:var(--hs41-card)!important;box-shadow:none!important}
 .bottomNav .bottomNavButton.active:after {box-shadow:none!important;background:var(--hs41-gold)}
 @media(max-width:440px) {
-  #signals[data-luxury-gold] .radarGoldChart {padding-inline:12px}
+  #signals[data-luxury-gold] .radarExplainLead {grid-template-columns:minmax(0,1fr)}
+  #signals[data-luxury-gold] .radarExplainScore {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;border-inline-end:0;border-block-end:1px solid var(--hs41-line)}
+  #signals[data-luxury-gold] .radarExplainScore b {flex:none;margin:0}
   #signals[data-luxury-gold] .radarV4Toolbar nav button {font-size:.9375rem}
+  :is(#signals [data-v41-chart],.radarHistoryFullscreen[data-v41-chart]) .radarHistoryRanges {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));overflow:visible;
+  }
+}
+@media(max-width:360px) {
+  #signals[data-luxury-gold] .radarGoldInstrument .radarLongIdentityRow {grid-template-columns:auto minmax(0,1fr)}
+  #signals[data-luxury-gold] .radarGoldBadge {grid-column:1/-1;justify-self:start}
 }
