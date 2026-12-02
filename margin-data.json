@@ -1,74 +1,74 @@
 {
-  "data_date": "2026-12-01",
-  "updated_at": "2026-12-02T15:42:23+08:00",
+  "data_date": "2026-12-02",
+  "updated_at": "2026-12-03T02:24:03+08:00",
   "data_mode": "after_hours",
   "model": {
     "name": "rolling_estimated_margin_cost",
     "financing_ratio": 0.6,
     "initial_maintenance_ratio": 166.6667,
-    "warmup_trading_days": 198,
+    "warmup_trading_days": 199,
     "is_estimated": true,
     "sample_state": "ready"
   },
   "margin_balance": {
-    "estimated_financing_principal": 633932916280,
-    "daily_change": -391704474,
-    "daily_change_pct": -0.06,
-    "change_20d": -277142212796,
+    "estimated_financing_principal": 630807783690,
+    "daily_change": -3125132590,
+    "daily_change_pct": -0.49,
+    "change_20d": -273067168689,
     "percentile_60d": 1.7,
-    "balance_shares": 10582554000
+    "balance_shares": 10505157000
   },
   "maintenance_ratio": {
-    "value": 153.05,
-    "daily_change": 6.17,
-    "average_20d": 137.56,
-    "percentile_60d": 38.3,
-    "collateral_market_value": 970255249010,
-    "estimated_financing_principal": 633932916280,
+    "value": 150.02,
+    "daily_change": -3.03,
+    "average_20d": 137.94,
+    "percentile_60d": 36.7,
+    "collateral_market_value": 946311067210,
+    "estimated_financing_principal": 630807783690,
     "method": "rolling_estimated_margin_cost",
     "is_estimated": true
   },
   "short_balance": {
-    "shares": 221323000,
-    "daily_change": 4026000
+    "shares": 229613000,
+    "daily_change": 8290000
   },
   "markets": {
     "twse": {
-      "collateral_market_value": 750450889600.0,
-      "estimated_remaining_cost": 804105599833.0,
-      "estimated_financing_principal": 482463359900.0,
-      "margin_balance_shares": 8706209000.0,
-      "matched_count": 1249,
+      "collateral_market_value": 731734096730.0,
+      "estimated_remaining_cost": 800548415702.0,
+      "estimated_financing_principal": 480329049421.0,
+      "margin_balance_shares": 8626386000.0,
+      "matched_count": 1248,
       "missing_count": 0,
       "stale_price_count": 2,
-      "maintenance_ratio": 155.55
+      "maintenance_ratio": 152.34
     },
     "tpex": {
-      "collateral_market_value": 219804359410.0,
-      "estimated_remaining_cost": 252449260634.0,
-      "estimated_financing_principal": 151469556380.0,
-      "margin_balance_shares": 1876345000.0,
+      "collateral_market_value": 214576970480.0,
+      "estimated_remaining_cost": 250797890449.0,
+      "estimated_financing_principal": 150478734269.0,
+      "margin_balance_shares": 1878771000.0,
       "matched_count": 824,
       "missing_count": 0,
-      "stale_price_count": 9,
-      "maintenance_ratio": 145.11
+      "stale_price_count": 11,
+      "maintenance_ratio": 142.6
     },
     "combined": {
-      "collateral_market_value": 970255249010.0,
-      "estimated_remaining_cost": 1056554860467.0,
-      "estimated_financing_principal": 633932916280.0,
-      "margin_balance_shares": 10582554000.0,
-      "matched_count": 2073,
+      "collateral_market_value": 946311067210.0,
+      "estimated_remaining_cost": 1051346306151.0,
+      "estimated_financing_principal": 630807783690.0,
+      "margin_balance_shares": 10505157000.0,
+      "matched_count": 2072,
       "missing_count": 0,
-      "stale_price_count": 11,
-      "maintenance_ratio": 153.05
+      "stale_price_count": 13,
+      "maintenance_ratio": 150.02
     }
   },
   "coverage": {
-    "matched_count": 2073,
+    "matched_count": 2072,
     "missing_count": 0,
     "coverage_ratio": 100.0,
-    "stale_price_count": 11
+    "stale_price_count": 13
   },
   "risk_state": "依推估維持率判讀",
   "summary": "融資本金採逐檔滾動成本推估；融資增減與維持率需交叉觀察，單日變動不代表後續方向。",
@@ -86,12 +86,6 @@
     "unit_mapping": "融資與融券張數欄位 x 1,000 股；價格為新臺幣/股"
   },
   "history": [
-    {
-      "date": "2026-04-02",
-      "estimated_financing_principal": 576278982136.0,
-      "collateral_market_value": 913931874900.0,
-      "maintenance_ratio": 158.59
-    },
     {
       "date": "2026-04-07",
       "estimated_financing_principal": 584600518727.0,
@@ -1045,6 +1039,12 @@
       "estimated_financing_principal": 633932916280.0,
       "collateral_market_value": 970255249010.0,
       "maintenance_ratio": 153.05
+    },
+    {
+      "date": "2026-12-02",
+      "estimated_financing_principal": 630807783690.0,
+      "collateral_market_value": 946311067210.0,
+      "maintenance_ratio": 150.02
     }
   ],
   "missing_securities": [],
