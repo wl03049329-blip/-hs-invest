@@ -8,8 +8,8 @@
   "volume_unit": "SHARES",
   "verified": true,
   "requested_start": "2026-09-01",
-  "requested_end": "2026-12-01",
-  "fetched_at": "2026-12-01T11:02:15.650384+00:00",
+  "requested_end": "2026-12-02",
+  "fetched_at": "2026-12-02T10:02:38.483360+00:00",
   "base_source_sha256": "ebaab314890943fe69ad4f56ecf5fb273140d205560ebdbefc8c206e66eb1c5c",
   "base_last_date": "2026-09-18",
   "overlap": {
@@ -441,6 +441,15 @@
       "min": 48.1,
       "close": 49.05,
       "Trading_Volume": 16173347
+    },
+    {
+      "date": "2026-12-02",
+      "stock_id": "00935",
+      "open": 50.65,
+      "max": 50.65,
+      "min": 47.56,
+      "close": 47.86,
+      "Trading_Volume": 9898026
     }
   ],
   "dividends": [
@@ -452,7 +461,7 @@
   ],
   "action_coverage": {
     "start": "2026-09-01",
-    "end": "2026-12-01"
+    "end": "2026-12-02"
   },
   "evidence": [
     {
@@ -766,6 +775,16 @@
       "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
       "fetched_at": "2026-12-01T11:01:06.668100+00:00",
       "sha256": "40171646a9228bcf1d26ee31b1ae9b3ab78d86cb819c6dee3043e8dc94e4aabb"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=20261201&stockNo=00935",
+      "fetched_at": "2026-12-02T10:02:38.483360+00:00",
+      "sha256": "1259f029d26da6cc43e40341f9e5e43e78e3caf1488f1cf74656816688dbf5d6"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
+      "fetched_at": "2026-12-02T10:02:15.379345+00:00",
+      "sha256": "fd54e5a3924e32ba081c18d54b3f24d8b55406d96145aae437e5cf155f951d90"
     }
   ],
   "action_evidence": [
@@ -918,54 +937,34 @@
       "url": "https://www.twse.com.tw/exchangeReport/TWT49U?response=json&startDate=20261101&endDate=20261201",
       "fetched_at": "2026-12-01T11:01:15.220137+00:00",
       "sha256": "0947f409cebc0674ba03d86927a27f0725e49b64de1b60be97ea074e56267290"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/TWT49U?response=json&startDate=20261201&endDate=20261202",
+      "fetched_at": "2026-12-02T10:02:23.407260+00:00",
+      "sha256": "6d63d0ff74c5399e213b7d52d4bf8152bfcc17622c7d0b395cf94a28bdd03b3a"
     }
   ],
   "missing_observed_sessions": [],
   "calendar_completeness": "OBSERVED_ONLY_NOT_OFFICIAL_CALENDAR",
   "listing_reference": null,
   "incremental_verification": {
-    "start": "2026-11-01",
-    "end": "2026-12-01",
+    "start": "2026-12-01",
+    "end": "2026-12-02",
     "sessions": [
-      "2026-11-02",
-      "2026-11-03",
-      "2026-11-04",
-      "2026-11-05",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-10",
-      "2026-11-11",
-      "2026-11-12",
-      "2026-11-13",
-      "2026-11-16",
-      "2026-11-17",
-      "2026-11-18",
-      "2026-11-19",
-      "2026-11-20",
-      "2026-11-23",
-      "2026-11-24",
-      "2026-11-25",
-      "2026-11-26",
-      "2026-11-27",
-      "2026-11-30",
-      "2026-12-01"
+      "2026-12-01",
+      "2026-12-02"
     ],
     "provider": "TWSE/STOCK_DAY",
-    "overlap_count": 21,
-    "parent_content_sha256": "ea4d8ccd5c2f09a17fa577292ad688945fe8642930c6c546510dcc297c363d0d",
+    "overlap_count": 1,
+    "parent_content_sha256": "1cca82709e65f5cd4dd5bbd367b9a8a47ee82b9dddf82f4a37fbdf8062475cf8",
     "corporate_actions": "VERIFIED",
     "calendar_evidence": [
       {
-        "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261101",
-        "fetched_at": "2026-12-01T11:00:59.518206+00:00",
-        "sha256": "265b626f64687a99ffe97f5dc0abb5a9a1948368ea349a14a1b369473b6c5a7b"
-      },
-      {
         "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
-        "fetched_at": "2026-12-01T11:01:06.668100+00:00",
-        "sha256": "40171646a9228bcf1d26ee31b1ae9b3ab78d86cb819c6dee3043e8dc94e4aabb"
+        "fetched_at": "2026-12-02T10:02:15.379345+00:00",
+        "sha256": "fd54e5a3924e32ba081c18d54b3f24d8b55406d96145aae437e5cf155f951d90"
       }
     ]
   },
-  "content_sha256": "1cca82709e65f5cd4dd5bbd367b9a8a47ee82b9dddf82f4a37fbdf8062475cf8"
+  "content_sha256": "08b3f49d3caaefb41ae5ed552a25f910268cfff6eb79e86984317ed7aebd5128"
 }

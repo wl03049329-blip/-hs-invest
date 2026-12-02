@@ -8,8 +8,8 @@
   "volume_unit": "SHARES",
   "verified": true,
   "requested_start": "2018-12-01",
-  "requested_end": "2026-12-01",
-  "fetched_at": "2026-12-01T11:02:01.387591+00:00",
+  "requested_end": "2026-12-02",
+  "fetched_at": "2026-12-02T10:02:31.064150+00:00",
   "base_source_sha256": null,
   "base_last_date": null,
   "overlap": {
@@ -17467,12 +17467,21 @@
       "min": 129.45,
       "close": 130.2,
       "Trading_Volume": 1468257
+    },
+    {
+      "date": "2026-12-02",
+      "stock_id": "00757",
+      "open": 132.2,
+      "max": 132.25,
+      "min": 130.9,
+      "close": 130.95,
+      "Trading_Volume": 2368094
     }
   ],
   "dividends": [],
   "action_coverage": {
     "start": "2018-12-01",
-    "end": "2026-12-01"
+    "end": "2026-12-02"
   },
   "evidence": [
     {
@@ -18344,6 +18353,16 @@
       "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
       "fetched_at": "2026-12-01T11:01:06.668100+00:00",
       "sha256": "40171646a9228bcf1d26ee31b1ae9b3ab78d86cb819c6dee3043e8dc94e4aabb"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=20261201&stockNo=00757",
+      "fetched_at": "2026-12-02T10:02:31.064150+00:00",
+      "sha256": "e7390879bc73db5e2e8ac3f4a7153a9f01257ecae8ba359dcb3d600aadde22e1"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
+      "fetched_at": "2026-12-02T10:02:15.379345+00:00",
+      "sha256": "fd54e5a3924e32ba081c18d54b3f24d8b55406d96145aae437e5cf155f951d90"
     }
   ],
   "action_evidence": [
@@ -18536,54 +18555,34 @@
       "url": "https://www.twse.com.tw/exchangeReport/TWT49U?response=json&startDate=20261101&endDate=20261201",
       "fetched_at": "2026-12-01T11:01:15.220137+00:00",
       "sha256": "0947f409cebc0674ba03d86927a27f0725e49b64de1b60be97ea074e56267290"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/TWT49U?response=json&startDate=20261201&endDate=20261202",
+      "fetched_at": "2026-12-02T10:02:23.407260+00:00",
+      "sha256": "6d63d0ff74c5399e213b7d52d4bf8152bfcc17622c7d0b395cf94a28bdd03b3a"
     }
   ],
   "missing_observed_sessions": [],
   "calendar_completeness": "OBSERVED_ONLY_NOT_OFFICIAL_CALENDAR",
   "listing_reference": "https://www.twse.com.tw/staticFiles/product/publication/0002000167.pdf",
   "incremental_verification": {
-    "start": "2026-11-01",
-    "end": "2026-12-01",
+    "start": "2026-12-01",
+    "end": "2026-12-02",
     "sessions": [
-      "2026-11-02",
-      "2026-11-03",
-      "2026-11-04",
-      "2026-11-05",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-10",
-      "2026-11-11",
-      "2026-11-12",
-      "2026-11-13",
-      "2026-11-16",
-      "2026-11-17",
-      "2026-11-18",
-      "2026-11-19",
-      "2026-11-20",
-      "2026-11-23",
-      "2026-11-24",
-      "2026-11-25",
-      "2026-11-26",
-      "2026-11-27",
-      "2026-11-30",
-      "2026-12-01"
+      "2026-12-01",
+      "2026-12-02"
     ],
     "provider": "TWSE/STOCK_DAY",
-    "overlap_count": 21,
-    "parent_content_sha256": "1131fb867796ebd7e68532057624fae803e51c663831fa09476c31a55de53b18",
+    "overlap_count": 1,
+    "parent_content_sha256": "3e1a339e69bf73c21d9dd5f676db8eeea47f60a340ccd51ca99f8a4dff47a428",
     "corporate_actions": "VERIFIED",
     "calendar_evidence": [
       {
-        "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261101",
-        "fetched_at": "2026-12-01T11:00:59.518206+00:00",
-        "sha256": "265b626f64687a99ffe97f5dc0abb5a9a1948368ea349a14a1b369473b6c5a7b"
-      },
-      {
         "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
-        "fetched_at": "2026-12-01T11:01:06.668100+00:00",
-        "sha256": "40171646a9228bcf1d26ee31b1ae9b3ab78d86cb819c6dee3043e8dc94e4aabb"
+        "fetched_at": "2026-12-02T10:02:15.379345+00:00",
+        "sha256": "fd54e5a3924e32ba081c18d54b3f24d8b55406d96145aae437e5cf155f951d90"
       }
     ]
   },
-  "content_sha256": "3e1a339e69bf73c21d9dd5f676db8eeea47f60a340ccd51ca99f8a4dff47a428"
+  "content_sha256": "99a5f34052e8f832e212534864f5af8aaad6ffacc04f5c1927264e03a2c5ddc1"
 }
