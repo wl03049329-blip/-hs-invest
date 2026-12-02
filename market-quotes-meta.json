@@ -8,20 +8,19 @@
   "source_status": {
     "TWSE": "official_closing_data",
     "TPEx": "official_closing_data",
-    "TWSE_MIS": "cached_after_error: urlopen error [Errno -5] No address associated with hostname",
-    "RAILWAY_PRIMARY": "ok"
+    "TWSE_MIS": "cached_after_error: No module named 'backend'"
   },
-  "official_last_checked_at": "2026-12-02T02:02:28.301755Z",
+  "official_last_checked_at": "2026-12-02T04:17:30.303771Z",
   "official_source_dates": {
     "TWSE": "2026-12-01",
     "TPEx": "2026-12-01"
   },
   "official_last_success_at": {
-    "TWSE": "2026-12-02T02:02:28.301755Z",
-    "TPEx": "2026-12-02T02:02:28.301755Z"
+    "TWSE": "2026-12-02T04:17:30.303771Z",
+    "TPEx": "2026-12-02T04:17:30.303771Z"
   },
   "item_count": 2428,
-  "github_fallback_last_run": "2026-12-02T02:02:37.651558Z",
+  "github_fallback_last_run": "2026-12-02T04:19:18.175562Z",
   "github_fallback_gap_detected": false,
   "primary_trigger_source": "RAILWAY_PRIMARY",
   "last_primary_tick_at": "2026-12-02T12:15:27.727189+08:00",
@@ -56,21 +55,382 @@
     }
   },
   "radar_refresh_attempt": {
-    "verified": true,
-    "status": "success",
+    "verified": false,
+    "status": "failed",
     "trading_date": "2026-12-02",
-    "slot": "12:15",
-    "captured_at": "2026-12-02T12:15:27.718235+08:00",
-    "verified_at": "2026-12-02T12:15:27.727189+08:00",
-    "market_as_of": "2026-12-02T12:15:25+08:00",
-    "completeness": "5/5",
-    "trigger_source": "RAILWAY_PRIMARY",
-    "quote_sources": {
-      "0050": "FUGLE_LAST_TRADE",
-      "00662": "FUGLE_LAST_TRADE",
-      "00757": "FUGLE_LAST_TRADE",
-      "00830": "FUGLE_LAST_TRADE",
-      "00935": "FUGLE_LAST_TRADE"
+    "slot": "12:17",
+    "attempted_at": "2026-12-02T04:19:18.175562Z",
+    "error": "No module named 'backend'",
+    "failure_class": "OPERATIONAL_SOURCE",
+    "trigger_source": "GITHUB_FALLBACK",
+    "required_symbol_diagnostics": {
+      "required_symbols": [
+        "0050",
+        "00662",
+        "00757",
+        "00830",
+        "00935"
+      ],
+      "initial_missing": [],
+      "initial_parse_rejected": {
+        "0050": {
+          "batch": 3,
+          "request_key": "tse_0050.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "0050",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:16:59",
+            "%": "12:16:59",
+            "tlong": "1796185019000",
+            "z": "-",
+            "pz": "-",
+            "y": "97.9000",
+            "o": "100.0000",
+            "h": "100.2000",
+            "l": "97.1000",
+            "v": "96372",
+            "tv": "-",
+            "a": "97.5500_97.6000_97.6500_97.7000_97.7500_",
+            "b": "97.5000_97.4500_97.4000_97.3500_97.3000_"
+          }
+        },
+        "00757": {
+          "batch": 5,
+          "request_key": "tse_00757.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "00757",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:16:14",
+            "%": "12:16:14",
+            "tlong": "1796184974000",
+            "z": "-",
+            "pz": "-",
+            "y": "130.2000",
+            "o": "132.2000",
+            "h": "132.2500",
+            "l": "130.9000",
+            "v": "1440",
+            "tv": "-",
+            "a": "131.3000_131.3500_131.4000_131.5000_131.5500_",
+            "b": "131.2000_131.1500_131.1000_131.0500_131.0000_"
+          }
+        },
+        "00830": {
+          "batch": 5,
+          "request_key": "tse_00830.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "00830",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:42",
+            "%": "12:17:42",
+            "tlong": "1796185062000",
+            "z": "-",
+            "pz": "-",
+            "y": "69.3500",
+            "o": "71.4500",
+            "h": "71.4500",
+            "l": "69.5500",
+            "v": "11703",
+            "tv": "-",
+            "a": "70.0500_70.1000_70.1500_70.2000_70.2500_",
+            "b": "70.0000_69.9500_69.9000_69.8500_69.8000_"
+          }
+        },
+        "00935": {
+          "batch": 6,
+          "request_key": "tse_00935.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "00935",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:16:53",
+            "%": "12:16:53",
+            "tlong": "1796185013000",
+            "z": "-",
+            "pz": "-",
+            "y": "49.0500",
+            "o": "50.6500",
+            "h": "50.6500",
+            "l": "47.8800",
+            "v": "7994",
+            "tv": "-",
+            "a": "48.2200_48.2400_48.2500_48.2600_48.2700_",
+            "b": "48.2000_48.1900_48.1800_48.1700_48.1500_"
+          }
+        }
+      },
+      "retried_batches": [
+        3,
+        5,
+        6
+      ],
+      "retry_strategy": "required_symbol_single_request",
+      "targeted_retry_attempts": {
+        "0050": 9,
+        "00757": 9,
+        "00830": 9,
+        "00935": 9
+      },
+      "retry_errors": {},
+      "retry_recovered": [],
+      "final_missing": [],
+      "final_parse_rejected": {
+        "0050": {
+          "batch": 3,
+          "request_key": "tse_0050.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "0050",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:59",
+            "%": "12:17:59",
+            "tlong": "1796185079000",
+            "z": "-",
+            "pz": "-",
+            "y": "97.9000",
+            "o": "100.0000",
+            "h": "100.2000",
+            "l": "97.1000",
+            "v": "96807",
+            "tv": "-",
+            "a": "97.5000_97.5500_97.6000_97.6500_97.7000_",
+            "b": "97.4500_97.4000_97.3500_97.3000_97.2500_"
+          }
+        },
+        "00757": {
+          "batch": 5,
+          "request_key": "tse_00757.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "00757",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:58",
+            "%": "12:17:58",
+            "tlong": "1796185078000",
+            "z": "-",
+            "pz": "-",
+            "y": "130.2000",
+            "o": "132.2000",
+            "h": "132.2500",
+            "l": "130.9000",
+            "v": "1463",
+            "tv": "-",
+            "a": "131.3000_131.3500_131.4000_131.4500_131.5000_",
+            "b": "131.1500_131.1000_131.0500_131.0000_130.9500_"
+          }
+        },
+        "00830": {
+          "batch": 5,
+          "request_key": "tse_00830.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "00830",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:59",
+            "%": "12:17:59",
+            "tlong": "1796185079000",
+            "z": "-",
+            "pz": "-",
+            "y": "69.3500",
+            "o": "71.4500",
+            "h": "71.4500",
+            "l": "69.5500",
+            "v": "11727",
+            "tv": "-",
+            "a": "70.0500_70.1000_70.1500_70.2000_70.2500_",
+            "b": "70.0000_69.9500_69.9000_69.8500_69.8000_"
+          }
+        },
+        "00935": {
+          "batch": 6,
+          "request_key": "tse_00935.tw",
+          "reason": "missing_price",
+          "raw_fields": {
+            "c": "00935",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:55",
+            "%": "12:17:55",
+            "tlong": "1796185075000",
+            "z": "-",
+            "pz": "-",
+            "y": "49.0500",
+            "o": "50.6500",
+            "h": "50.6500",
+            "l": "47.8800",
+            "v": "8030",
+            "tv": "-",
+            "a": "48.2000_48.2100_48.2200_48.2300_48.2400_",
+            "b": "48.1700_48.1500_48.1300_48.1200_48.1000_"
+          }
+        }
+      },
+      "symbols": {
+        "0050": {
+          "batch": 3,
+          "request_key": "tse_0050.tw",
+          "raw_present": true,
+          "parsed": false,
+          "price_field": null,
+          "rejection_reason": "missing_price",
+          "raw_fields": {
+            "c": "0050",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:59",
+            "%": "12:17:59",
+            "tlong": "1796185079000",
+            "z": "-",
+            "pz": "-",
+            "y": "97.9000",
+            "o": "100.0000",
+            "h": "100.2000",
+            "l": "97.1000",
+            "v": "96807",
+            "tv": "-",
+            "a": "97.5000_97.5500_97.6000_97.6500_97.7000_",
+            "b": "97.4500_97.4000_97.3500_97.3000_97.2500_"
+          }
+        },
+        "00662": {
+          "batch": 4,
+          "request_key": "tse_00662.tw",
+          "raw_present": true,
+          "parsed": true,
+          "price_field": "z",
+          "rejection_reason": null,
+          "raw_fields": null
+        },
+        "00757": {
+          "batch": 5,
+          "request_key": "tse_00757.tw",
+          "raw_present": true,
+          "parsed": false,
+          "price_field": null,
+          "rejection_reason": "missing_price",
+          "raw_fields": {
+            "c": "00757",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:58",
+            "%": "12:17:58",
+            "tlong": "1796185078000",
+            "z": "-",
+            "pz": "-",
+            "y": "130.2000",
+            "o": "132.2000",
+            "h": "132.2500",
+            "l": "130.9000",
+            "v": "1463",
+            "tv": "-",
+            "a": "131.3000_131.3500_131.4000_131.4500_131.5000_",
+            "b": "131.1500_131.1000_131.0500_131.0000_130.9500_"
+          }
+        },
+        "00830": {
+          "batch": 5,
+          "request_key": "tse_00830.tw",
+          "raw_present": true,
+          "parsed": false,
+          "price_field": null,
+          "rejection_reason": "missing_price",
+          "raw_fields": {
+            "c": "00830",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:59",
+            "%": "12:17:59",
+            "tlong": "1796185079000",
+            "z": "-",
+            "pz": "-",
+            "y": "69.3500",
+            "o": "71.4500",
+            "h": "71.4500",
+            "l": "69.5500",
+            "v": "11727",
+            "tv": "-",
+            "a": "70.0500_70.1000_70.1500_70.2000_70.2500_",
+            "b": "70.0000_69.9500_69.9000_69.8500_69.8000_"
+          }
+        },
+        "00935": {
+          "batch": 6,
+          "request_key": "tse_00935.tw",
+          "raw_present": true,
+          "parsed": false,
+          "price_field": null,
+          "rejection_reason": "missing_price",
+          "raw_fields": {
+            "c": "00935",
+            "ex": "tse",
+            "d": "20261202",
+            "^": "20261202",
+            "t": "12:17:55",
+            "%": "12:17:55",
+            "tlong": "1796185075000",
+            "z": "-",
+            "pz": "-",
+            "y": "49.0500",
+            "o": "50.6500",
+            "h": "50.6500",
+            "l": "47.8800",
+            "v": "8030",
+            "tv": "-",
+            "a": "48.2000_48.2100_48.2200_48.2300_48.2400_",
+            "b": "48.1700_48.1500_48.1300_48.1200_48.1000_"
+          }
+        }
+      }
+    },
+    "slot_diagnostic": {
+      "schema_version": 3,
+      "contract": "HS_LIVE_INTRADAY_SLOT_V4",
+      "trading_date": "2026-12-02",
+      "classified_slot": "12:17",
+      "actual_run_time": "2026-12-02T04:19:18.175633Z",
+      "market_fetch": "PASS",
+      "required_symbols": {
+        "0050": "FAIL_MISSING_PRICE",
+        "00662": "PASS",
+        "00757": "FAIL_MISSING_PRICE",
+        "00830": "FAIL_MISSING_PRICE",
+        "00935": "FAIL_MISSING_PRICE"
+      },
+      "market_as_of": null,
+      "core_input": "NOT_RUN",
+      "score": "NOT_RUN",
+      "snapshot_append": "NOT_RUN",
+      "existing_slot_success": false,
+      "retry_number": null,
+      "failure_class": "OPERATIONAL_SOURCE",
+      "reason": "No module named 'backend'",
+      "source_attempts": {
+        "0050": 9,
+        "00757": 9,
+        "00830": 9,
+        "00935": 9
+      }
     }
   },
   "intraday_completeness": {
@@ -246607,93 +246967,93 @@
   "official_eod_snapshot": {
     "snapshot_type": "OFFICIAL_CLOSE_INPUT",
     "date": "2026-12-02",
-    "observed_at": "2026-12-02T02:02:28.301755Z",
+    "observed_at": "2026-12-02T04:17:30.303771Z",
     "source_status": "official_closing_data",
     "items": {
       "0050": {
         "code": "0050",
         "name": "0050",
-        "price": 99,
+        "price": 97.6,
         "previous_close": 97.9,
         "date": "2026-12-02",
         "market": "TWSE",
         "quote_mode": "delayed",
-        "quote_time": "09:55:33",
+        "quote_time": "12:15:21",
         "high": 100.2,
-        "low": 98.55,
+        "low": 97.1,
         "open": 100,
         "price_field": "lastTrade.price",
         "quote_source": "FUGLE_LAST_TRADE",
         "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
-        "volume": 46890000
+        "volume": 96031000
       },
       "00662": {
         "code": "00662",
         "name": "00662",
-        "price": 23.16,
+        "price": 23.06,
         "previous_close": 22.9,
         "date": "2026-12-02",
         "market": "TWSE",
         "quote_mode": "delayed",
-        "quote_time": "09:55:28",
+        "quote_time": "12:15:23",
         "high": 23.23,
-        "low": 23.14,
+        "low": 23,
         "open": 23.23,
         "price_field": "lastTrade.price",
         "quote_source": "FUGLE_LAST_TRADE",
         "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
-        "volume": 5326000
+        "volume": 28016000
       },
       "00757": {
         "code": "00757",
         "name": "00757",
-        "price": 131.9,
+        "price": 131.2,
         "previous_close": 130.2,
         "date": "2026-12-02",
         "market": "TWSE",
         "quote_mode": "delayed",
-        "quote_time": "09:46:52",
+        "quote_time": "12:15:14",
         "high": 132.25,
-        "low": 131.85,
+        "low": 130.9,
         "open": 132.2,
         "price_field": "lastTrade.price",
         "quote_source": "FUGLE_LAST_TRADE",
         "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
-        "volume": 136000
+        "volume": 1416000
       },
       "00830": {
         "code": "00830",
         "name": "00830",
-        "price": 71,
+        "price": 70,
         "previous_close": 69.35,
         "date": "2026-12-02",
         "market": "TWSE",
         "quote_mode": "delayed",
-        "quote_time": "09:55:21",
+        "quote_time": "12:15:17",
         "high": 71.45,
-        "low": 70.75,
+        "low": 69.55,
         "open": 71.45,
         "price_field": "lastTrade.price",
         "quote_source": "FUGLE_LAST_TRADE",
         "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
-        "volume": 3824000
+        "volume": 11623000
       },
       "00935": {
         "code": "00935",
         "name": "00935",
-        "price": 49.44,
+        "price": 48.25,
         "previous_close": 49.05,
         "date": "2026-12-02",
         "market": "TWSE",
         "quote_mode": "delayed",
-        "quote_time": "09:55:27",
+        "quote_time": "12:15:25",
         "high": 50.65,
-        "low": 49.11,
+        "low": 47.88,
         "open": 50.65,
         "price_field": "lastTrade.price",
         "quote_source": "FUGLE_LAST_TRADE",
         "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
-        "volume": 3815000
+        "volume": 7972000
       }
     }
   }
