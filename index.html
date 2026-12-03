@@ -2291,7 +2291,7 @@ async function fetchNoStore(url,signal,timeoutMs=12000){
   try{
     const response=await fetch(url,{cache:"no-store",signal:controller.signal,headers:{Accept:"application/json","Cache-Control":"no-cache"}});
     if(!response.ok){const error=new Error(`HTTP ${response.status}`);error.status=response.status;throw error}
-    return response.json();
+    return await response.json();
   }finally{clearTimeout(timer);signal?.removeEventListener("abort",abort)}
 }
 function parsePublicQuoteCache(payload){
@@ -2315,7 +2315,15 @@ function latestCanonicalCoreSnapshot(payload,today=taipeiToday()){
 async function loadArchivedIntradayCoreSnapshots(signal){
   const attemptedAt=new Date().toISOString();
   try{
-    const payload=await fetchNoStore(`intraday-core-snapshots-v1.json?ts=${Date.now()}`,signal);
+    let payload;
+    try{
+      payload=await fetchNoStore(`intraday-home-chart-v1.json?ts=${Date.now()}`,signal);
+      if(payload?.schema_version!==1||payload?.artifact!=="HS_HOME_INTRADAY_CHART_V1"||!Array.isArray(payload.snapshots))throw new Error("INVALID_HOME_CHART_ARTIFACT");
+    }catch(error){
+      // A raw local checkout/older deploy may not have the derived sidecar.
+      if(error?.status!==404)throw error;
+      payload=await fetchNoStore(`intraday-core-snapshots-v1.json?ts=${Date.now()}`,signal);
+    }
     const snapshots=parseCanonicalCoreSnapshots(payload),tradingDate=snapshots.map(snapshot=>snapshot.trading_date).sort((a,b)=>b.localeCompare(a))[0]||"";
     return{status:snapshots.length?"SUCCESS":"EMPTY",snapshots,trading_date:tradingDate,attempted_at:attemptedAt,loaded_at:new Date().toISOString(),error:null};
   }catch(error){
@@ -2354,7 +2362,8 @@ function currentFormalCoreScoreForSymbol(symbol,targetDate=taipeiToday(),now=new
 window.HSFormalCoreScoreAdapter=Object.freeze({scoreFor:currentFormalCoreScoreForSymbol,isFormalC4Symbol:symbol=>LONG_RADAR_SCORED_CODES.has(String(symbol||"").trim().toUpperCase())});
 function currentFrontendLiveRenderState(dualTrack=currentDualTrackCoreView(taipeiToday(),new Date())){
   const marketState=decisionCenterEffectiveMarketState(dualTrack),selectedSnapshotTime=window.HSLiveDiagnostics?.latestSnapshotTime(liveCanonicalCoreSnapshots),diagnostics=liveCoreSourceState?.diagnostics||{};
-  return window.HSLiveDiagnostics?.classifyRenderState({marketState,sourceStatus:liveCoreSourceState?.status,transportError:liveCoreSourceState?.transport_error===true,pending:Boolean(liveQuoteInFlight),liveSnapshotCount:liveCanonicalCoreSnapshots.length,selectedSnapshotTime,freshnessCheck:diagnostics.freshness_check})||"FRONTEND_STATE_PENDING";
+  const rejectReason=dualTrack?.live_reason==="STALE_INTRADAY_SNAPSHOT"?dualTrack.live_reason:diagnostics.reject_reason||liveCoreSourceState?.reason;
+  return window.HSLiveDiagnostics?.classifyRenderState({marketState,sourceStatus:liveCoreSourceState?.status,transportError:liveCoreSourceState?.transport_error===true,pending:Boolean(liveQuoteInFlight)&&!rejectReason&&!liveCanonicalCoreSnapshots.length,liveSnapshotCount:liveCanonicalCoreSnapshots.length,selectedSnapshotTime,freshnessCheck:diagnostics.freshness_check,rejectReason})||"FRONTEND_STATE_PENDING";
 }
 function currentArchiveDiagnostics(targetDate=taipeiToday()){
   return window.HSLiveDiagnostics?.archiveSummary(archivedIntradayCoreSnapshots,targetDate)||{total:0,today:0,archive_date:targetDate,latest_today_snapshot_time:null};
@@ -2395,20 +2404,33 @@ async function loadFrontendBuildMetadata(){
   liveDiagnosticRecord("build_metadata",{app_build_sha:LIVE_APP_BUILD_SHA});
   return LIVE_APP_BUILD_SHA;
 }
-function applyLiveCoreState(sequence,{state,liveSnapshots,archivedResult}){
+function applyArchivedIntradayCoreState(result){
+  const attempted=result?.attempted_at||new Date().toISOString(),previous=archivedIntradayCoreState;
+  const nextTime=window.HSLiveDiagnostics?.latestSnapshotTime(result?.snapshots),previousTime=window.HSLiveDiagnostics?.latestSnapshotTime(archivedIntradayCoreSnapshots);
+  if((previousTime&&(!nextTime||Date.parse(nextTime)<Date.parse(previousTime)))||!["SUCCESS","EMPTY"].includes(result?.status)){
+    archivedIntradayCoreState={...previous,status:result?.error?result.status:"STALE_RESPONSE",last_attempt_at:attempted,error:result?.error||"ARCHIVE_NOT_NEWER"};
+    return false;
+  }
+  archivedIntradayCoreSnapshots=result.snapshots;
+  archivedIntradayCoreState={status:result.status,trading_date:result.trading_date,last_success_at:result.loaded_at,last_attempt_at:attempted,error:null};
+  return nextTime!==previousTime;
+}
+function refreshArchivedIntradayCoreSnapshots(){
+  if(archivedIntradayCoreInFlight||Date.now()-archivedIntradayCoreLastAttempt<60000)return;
+  archivedIntradayCoreLastAttempt=Date.now();
+  archivedIntradayCoreInFlight=loadArchivedIntradayCoreSnapshots().then(result=>{
+    if(applyArchivedIntradayCoreState(result)&&!document.hidden)renderTop();
+  }).finally(()=>{archivedIntradayCoreInFlight=null});
+}
+function applyLiveCoreState(sequence,{state,liveSnapshots}){
   if(!liveRequestCoordinator?.canApply(sequence,liveSnapshots,state?.status)){
     liveDiagnosticRecord("state_update_rejected",{error_category:"STALE_RESPONSE_IGNORED",state_update_attempted:"YES",state_update_success:"NO",received_new_snapshot:liveSnapshots?.length?"YES":"NO"});
     return false;
   }
-  const archiveAccepted=["SUCCESS","EMPTY"].includes(archivedResult?.status),archivedSnapshots=archiveAccepted?archivedResult.snapshots:archivedIntradayCoreSnapshots;
+  const archivedSnapshots=archivedIntradayCoreSnapshots;
   liveCoreSourceState=state;
   liveCanonicalCoreSnapshots=liveSnapshots;
-  if(archiveAccepted){
-    archivedIntradayCoreSnapshots=archivedSnapshots;
-    archivedIntradayCoreState={status:archivedResult.status,trading_date:archivedResult.trading_date,last_success_at:archivedResult.loaded_at,last_attempt_at:archivedResult.loaded_at,error:null};
-  }else{
-    archivedIntradayCoreState={...archivedIntradayCoreState,status:archivedResult?.status||"REQUEST_ERROR",last_attempt_at:archivedResult?.attempted_at||new Date().toISOString(),error:archivedResult?.error||"ARCHIVE_UNAVAILABLE"};
-  }
+  if(state?.source==="railway"&&state.status==="AVAILABLE"&&liveSnapshots[0])lastVerifiedRailwaySnapshot=liveSnapshots[0];
   liveRequestCoordinator?.applied(sequence,liveSnapshots);
   const selectedSnapshotTime=window.HSLiveDiagnostics?.latestSnapshotTime(liveSnapshots),selectedSnapshotAgeSec=selectedSnapshotTime?Math.max(0,Math.round((Date.now()-Date.parse(selectedSnapshotTime))/1000)):null,archive=window.HSLiveDiagnostics?.archiveSummary(archivedSnapshots,taipeiToday())||{total:archivedSnapshots.length,today:0,archive_date:taipeiToday(),latest_today_snapshot_time:null},marketState=window.HSLiveDiagnostics?.diagnosticMarketState(state?.market_state),baseRenderState=window.HSLiveDiagnostics?.classifyRenderState({marketState:state?.market_state,sourceStatus:state?.status,transportError:state?.transport_error===true,pending:false,liveSnapshotCount:liveSnapshots.length,selectedSnapshotTime,freshnessCheck:state?.diagnostics?.freshness_check}),diagnosticRenderState=window.HSLiveDiagnostics?.diagnosticRenderState({marketState:state?.market_state,liveSnapshotCount:liveSnapshots.length,archivedTodaySnapshotCount:archive.today,baseState:baseRenderState});
   const latestSnapshotTime=selectedSnapshotTime||archive.latest_today_snapshot_time;
@@ -2421,11 +2443,12 @@ function applyLiveCoreState(sequence,{state,liveSnapshots,archivedResult}){
 async function loadCanonicalCoreLedger(signal,{requestSequence=liveRequestCoordinator?.begin()||Date.now(),trigger="direct"}={}){
   liveDiagnosticRecord("source_selection",{poll_time:new Date().toISOString(),frontend_live_source:window.HSLiveSourceAdapter?.selectedSource?.()||"UNKNOWN",selected_source:window.HSLiveSourceAdapter?.selectedSource?.()||"UNKNOWN",state_update_attempted:"NO",trigger});
   if(window.HSLiveSourceAdapter?.selectedSource()==="railway"){
-    const archivedLoad=loadArchivedIntradayCoreSnapshots(signal);
+    refreshArchivedIntradayCoreSnapshots();
     let nextState,nextLive=[];
     try{
       liveDiagnosticRecord("live_api_fetch",{request_start_time:new Date().toISOString(),api_fetch_status:null,error_category:null});
-      nextState=await window.HSLiveSourceAdapter.loadRailway({endpoint:window.HSLiveSourceAdapter.railwayEndpoint(),signal,targetDate:taipeiToday(),scoreVersion:LONG_TERM_CORE_SCORE_VERSION,symbols:LONG_RADAR_SCORED_CODES,now:new Date()});
+      nextState=await window.HSLiveSourceAdapter.loadRailway({endpoint:window.HSLiveSourceAdapter.railwayEndpoint(),signal,targetDate:taipeiToday(),scoreVersion:LONG_TERM_CORE_SCORE_VERSION,symbols:LONG_RADAR_SCORED_CODES});
+      if(signal?.aborted)return liveCanonicalCoreSnapshots[0]||null;
       nextLive=nextState.status==="AVAILABLE"?nextState.snapshots:[];
       liveDiagnosticRecord("live_api_fetch_success",{...(nextState.diagnostics||{}),api_live_snapshot_count:nextLive.length,error_category:null,error_message_sanitized:null});
     }catch(error){
@@ -2433,14 +2456,13 @@ async function loadCanonicalCoreLedger(signal,{requestSequence=liveRequestCoordi
       nextState={source:"railway",status:"UNAVAILABLE",reason:String(error?.message||"RAILWAY_SOURCE_UNAVAILABLE"),snapshots:[],market_state:"UNAVAILABLE",trading_date:taipeiToday(),transport_error:true,diagnostics:{...(error?.liveDiagnostics||{}),freshness_check:"REJECTED",reject_reason:"API_UNAVAILABLE"}};
       liveDiagnosticRecord("live_api_fetch_failure",{...(error?.liveDiagnostics||{}),api_live_snapshot_count:0,error_category:error?.name||"FETCH_ERROR",error_message_sanitized:window.HSLiveDiagnostics?.sanitizeError(error)});
     }
-    const nextArchived=await archivedLoad;
-    if(nextArchived.status==="CANCELLED")return liveCanonicalCoreSnapshots[0]||null;
-    const applied=applyLiveCoreState(requestSequence,{state:nextState,liveSnapshots:nextLive,archivedResult:nextArchived});
+    const applied=applyLiveCoreState(requestSequence,{state:nextState,liveSnapshots:nextLive});
     return applied?(nextLive[0]||null):(liveCanonicalCoreSnapshots[0]||null);
   }
   const payload=await fetchNoStore(`intraday-core-snapshots-v1.json?ts=${Date.now()}`,signal);
   const snapshots=parseCanonicalCoreSnapshots(payload),state={source:"legacy",status:snapshots.length?"AVAILABLE":"UNAVAILABLE",reason:null,snapshots,market_state:"UNAVAILABLE",trading_date:String(snapshots[0]?.trading_date||""),diagnostics:{api_live_snapshot_count:snapshots.length,api_latest_snapshot_time:window.HSLiveDiagnostics?.latestSnapshotTime(snapshots),freshness_check:snapshots.length?"ACCEPTED":"REJECTED",threshold_sec:600}};
-  applyLiveCoreState(requestSequence,{state,liveSnapshots:snapshots,archivedResult:{status:snapshots.length?"SUCCESS":"EMPTY",snapshots,trading_date:String(snapshots[0]?.trading_date||""),loaded_at:new Date().toISOString(),error:null}});
+  applyArchivedIntradayCoreState({status:snapshots.length?"SUCCESS":"EMPTY",snapshots,trading_date:String(snapshots[0]?.trading_date||""),loaded_at:new Date().toISOString()});
+  applyLiveCoreState(requestSequence,{state,liveSnapshots:snapshots});
   return latestCanonicalCoreSnapshot(payload);
 }
 function canonicalCoreItem(snapshot,symbol){
@@ -2529,8 +2551,7 @@ function scheduleLongRankRefresh(){
 async function refreshLiveQuotes({force=false}={}){
   if(document.hidden&&!force)return false;
   if(liveQuoteInFlight){
-    if(!force)return liveQuoteInFlight;
-    liveQuoteAbortController?.abort();
+    if(!liveQuoteAbortController?.signal.aborted)return liveQuoteInFlight;
   }
   const now=Date.now();
   if(!force&&now-liveQuoteLastAttemptAt<10000)return false;
@@ -2541,6 +2562,9 @@ async function refreshLiveQuotes({force=false}={}){
   const requestPromise=(async()=>{
     const railwaySelected=window.HSLiveSourceAdapter?.selectedSource()==="railway";
     const railwayCanonicalSnapshot=railwaySelected?await loadCanonicalCoreLedger(signal,{requestSequence,trigger:"poll"}):null;
+    if(signal.aborted)return false;
+    // Paint score availability before the independent quote and archive transfers.
+    if(railwaySelected){renderTop();scheduleLiveExpiryRender()}
     const requests=[
       fetchNoStore(`market-quotes-meta.json?ts=${now}`,signal),
       proxy?fetchNoStore(`${proxy}${proxy.includes("?")?"&":"?"}ts=${now}`,signal):Promise.resolve(null)
@@ -2572,7 +2596,15 @@ async function refreshLiveQuotes({force=false}={}){
   liveQuoteInFlight=requestPromise;
   return requestPromise;
 }
-let livePublicQuotes=new Map(),liveMarketCacheVersion="",liveCanonicalCoreSnapshots=[],archivedIntradayCoreSnapshots=[],archivedIntradayCoreState={status:"NOT_LOADED",trading_date:"",last_success_at:null,last_attempt_at:null,error:null},liveCoreSourceState={source:"legacy",status:"UNAVAILABLE",reason:null,snapshots:[],market_state:"UNAVAILABLE",trading_date:""};
+let livePublicQuotes=new Map(),liveMarketCacheVersion="",liveCanonicalCoreSnapshots=[],archivedIntradayCoreSnapshots=[],archivedIntradayCoreState={status:"NOT_LOADED",trading_date:"",last_success_at:null,last_attempt_at:null,error:null},archivedIntradayCoreInFlight=null,archivedIntradayCoreLastAttempt=-Infinity,lastVerifiedRailwaySnapshot=null,liveExpiryTimer=null,liveCoreSourceState={source:"legacy",status:"UNAVAILABLE",reason:null,snapshots:[],market_state:"UNAVAILABLE",trading_date:""};
+function scheduleLiveExpiryRender(){
+  clearTimeout(liveExpiryTimer);liveExpiryTimer=null;
+  const snapshot=liveCanonicalCoreSnapshots[0];
+  if(liveCoreSourceState.source!=="railway"||!snapshot||document.hidden)return;
+  const cutoff=Math.min(...[...LONG_RADAR_SCORED_CODES].map(code=>Date.parse(snapshot.items?.[code]?.market_as_of)))+600000;
+  if(!Number.isFinite(cutoff)||cutoff<Date.now())return;
+  liveExpiryTimer=setTimeout(()=>{liveExpiryTimer=null;if(!document.hidden){renderTop();renderCards();}},cutoff-Date.now()+1);
+}
 async function loadMarketOverview(options={}){return refreshLiveQuotes(options)}
 let homeFuturesChangeAvailable=false,homeFuturesRefreshFailed=false;
 async function loadFuturesPosition(){
@@ -3473,11 +3505,13 @@ function homeC4ClockText(value){
 }
 function homeC4DisplayNumber(value){return formatC4Score(value);}
 function homeC4UnavailableReason(live,dualTrack,sourceState=typeof liveCoreSourceState!=="undefined"?liveCoreSourceState:null){
-  const reason=String(sourceState?.reason||live?.reason||dualTrack?.live_reason||"");
+  const rejection=sourceState?.diagnostics?.reject_reason;
+  const reason=String(["QUOTE_IN_FUTURE","QUOTE_TOO_OLD"].includes(rejection)?rejection:sourceState?.reason||live?.reason||dualTrack?.live_reason||"");
   if(reason==="RAILWAY_HTTP_404")return"盤中服務未找到（HTTP 404）";
   if(/^RAILWAY_HTTP_(401|403)$/.test(reason))return"盤中服務權限異常";
   if(/TIMEOUT|TimeoutError/.test(reason))return"盤中行情請求逾時";
-  if(/QUOTE_NOT_CURRENT|STALE_INTRADAY/.test(reason))return"今日盤中行情已過期";
+  if(/QUOTE_IN_FUTURE|FUTURE_AS_OF/.test(reason))return"行情時間超前，未通過核驗";
+  if(/QUOTE_NOT_CURRENT|QUOTE_TOO_OLD|STALE_INTRADAY/.test(reason))return"今日盤中行情已過期";
   if(/TRADING_DATE_MISMATCH/.test(reason))return"行情交易日與今日不符";
   if(/INVALID_SCORE|INCOMPLETE/.test(reason))return"今日盤中資料不完整或分數無效";
   if(/RAILWAY_HTTP_|RAILWAY_SOURCE_UNAVAILABLE|NETWORK|Failed to fetch/.test(reason))return"盤中服務連線失敗";
@@ -3497,29 +3531,46 @@ function decisionCenterC4Rows(officialRows,longs,dualTrack){
 function sortDecisionCenterC4Rows(rows,mode=homeC4SortMode){
   const copy=[...(rows||[])];
   const raw=row=>typeof row.rawScore==="number"&&Number.isFinite(row.rawScore)?row.rawScore:-Infinity;
-  if(mode==="change")return copy.sort((a,b)=>(b.delta??-Infinity)-(a.delta??-Infinity)||raw(b)-raw(a)||a.symbol.localeCompare(b.symbol));
-  if(mode==="threshold")return copy.sort((a,b)=>(a.next?.distance??Infinity)-(b.next?.distance??Infinity)||raw(b)-raw(a)||a.symbol.localeCompare(b.symbol));
-  return copy.sort((a,b)=>raw(b)-raw(a)||a.symbol.localeCompare(b.symbol));
+  const eligible=(a,b)=>Number(Number.isFinite(raw(b)))-Number(Number.isFinite(raw(a)));
+  if(mode==="change")return copy.sort((a,b)=>eligible(a,b)||(b.delta??-Infinity)-(a.delta??-Infinity)||raw(b)-raw(a)||a.symbol.localeCompare(b.symbol));
+  if(mode==="threshold")return copy.sort((a,b)=>eligible(a,b)||(a.next?.distance??Infinity)-(b.next?.distance??Infinity)||raw(b)-raw(a)||a.symbol.localeCompare(b.symbol));
+  return copy.sort((a,b)=>eligible(a,b)||raw(b)-raw(a)||a.symbol.localeCompare(b.symbol));
+}
+function homeC4VerifiedLiveReference(dualTrack,now=new Date()){
+  if(!["OPEN","STALE"].includes(dualTrack?.market_state)||!window.HSLiveSourceAdapter?.isTaipeiLiveWindow(now))return null;
+  const targetDate=dualTrack.target_date,symbols=LONG_RADAR_SCORED_CODES,scoreVersion=LONG_TERM_CORE_SCORE_VERSION;
+  const candidates=[...(typeof lastVerifiedRailwaySnapshot!=="undefined"&&lastVerifiedRailwaySnapshot?[lastVerifiedRailwaySnapshot]:[]),...archivedIntradayCoreSnapshots]
+    .filter(s=>s?.trading_date===targetDate&&s.source_completeness==="5/5"&&(s.source_status==="RAILWAY_LIVE_PROJECTED"||s.source?.trigger_source==="RAILWAY_PRIMARY"&&/^[a-f0-9]{64}$/.test(s.source?.input_fingerprint||"")));
+  candidates.sort((a,b)=>Date.parse(b.calculated_at)-Date.parse(a.calculated_at));
+  for(const s of candidates){
+    if(s.score_version!==scoreVersion||!Number.isFinite(Date.parse(s.calculated_at))||Date.parse(s.calculated_at)>now.getTime()||[...symbols].some(code=>typeof s.items?.[code]?.display_score!=="number"||!Number.isFinite(s.items[code].display_score)||s.items[code].display_score<0||s.items[code].display_score>100))continue;
+    const validated=window.HSCanonicalScoreResolver?.resolveLiveProjected({intradaySnapshots:[s],targetDate,scoreVersion,symbols,now:new Date(s.calculated_at),marketState:"OPEN",maxAgeMinutes:10});
+    if(validated?.display_eligible)return validated.snapshot;
+  }
+  return null;
 }
 function decisionCenterC4Cards(officialRows,longs,dualTrack){
   const ranked=sortDecisionCenterC4Rows(decisionCenterC4Rows(officialRows,longs,dualTrack)),marketState=decisionCenterEffectiveMarketState(dualTrack),premarket=marketState==="PREMARKET",renderState=currentFrontendLiveRenderState(dualTrack),emptyMessage=window.HSLiveDiagnostics?.messageFor(renderState)||"盤中資料同步中";
+  const reference=ranked.some(row=>row.score===null)?homeC4VerifiedLiveReference(dualTrack):null;
   const cards=ranked.map((row,index)=>{
     const high=row.series.length?Math.max(...row.series.map(point=>point.rawScore)):null,low=row.series.length?Math.min(...row.series.map(point=>point.rawScore)):null,distance=Number.isFinite(row.next?.distance)?homeC4DisplayNumber(row.next.distance):"—",delta=Number.isFinite(row.delta)?`${row.delta>0?"+":""}${homeC4DisplayNumber(row.delta)}`:"—",deltaTone=Number.isFinite(row.delta)?row.delta>0?"up":row.delta<0?"down":"neutral":"neutral",status=row.score===null?"UNAVAILABLE":row.useLive?"LIVE":"FINAL",displayStatus=status==="UNAVAILABLE"?"資料不可用":!row.useLive&&premarket?"前日 FINAL":status,trackStarted=row.series.length>0&&row.trajectoryDate===dualTrack?.target_date;
     const trackMetrics=trackStarted?`<div><dt>盤中高</dt><dd>${homeC4DisplayNumber(high)}</dd></div><div><dt>盤中低</dt><dd>${homeC4DisplayNumber(low)}</dd></div>`:`<div class="hsC4TrackPending"><dt>盤中狀態</dt><dd>${esc(emptyMessage)}</dd></div>`;
     const trajectory=trackStarted?homeC4Sparkline(row.series,row.symbol,emptyMessage,row.trajectoryDate):premarket&&row.previousSession?homeC4PreviousSessionPanel(row.previousSession):homeC4Sparkline([],row.symbol,row.unavailableReason||emptyMessage);
     const nextText=row.next?.highest?"已在最高區間":row.next?.nextThreshold!=null?`下一級 ${row.next.nextThreshold}`:"下一級暫缺",nextDetail=row.next?.highest?"":row.next?.nextThreshold!=null?`${esc(row.next.nextLabel)}｜還差 ${distance}`:"門檻資料暫缺";
     const finalized=dualTrack?.items?.[row.symbol]?.official;
-    const formalReference=status==="UNAVAILABLE"&&finalized?.status==="FINALIZED"&&finalized?.source_status==="FINALIZED_EOD"&&typeof finalized.display_score==="number"&&Number.isFinite(finalized.display_score)?`<p class="hsC4OfficialReference">已驗證正式 ${esc(finalized.trading_date)}｜${homeC4DisplayNumber(finalized.score)} 分</p>`:"";
-    return`<article class="hsDashboardC4Card ${index===0?"is-leader":"is-compact"}" data-c4-symbol="${esc(row.symbol)}" data-c4-source="${status}" role="button" tabindex="0" aria-label="查看 ${esc(row.symbol)} ETF 詳情"><div class="hsC4Rank">${index+1}</div><header><span class="hsC4Identity">${esc(row.symbol)}<small>${esc(row.name)}</small></span><i class="${status==="UNAVAILABLE"?"is-unavailable":row.useLive?"is-live":"is-final"}">${esc(displayStatus)}</i></header><div class="hsC4CardScore"><b>${homeC4DisplayNumber(row.rawScore)}</b><strong>${esc(row.tier)}</strong></div>${formalReference}${index===0?'<div class="hsC4LeaderBody">':''}<dl><div><dt>vs 前次正式</dt><dd class="hsC4DeltaValue ${deltaTone}">${esc(delta)}</dd></div>${trackMetrics}<div class="hsC4ThresholdMetric"><dt>${esc(nextText)}</dt><dd>${nextDetail}</dd></div></dl>${trajectory}${index===0?'</div>':''}</article>`;
+    const formalReference=status==="UNAVAILABLE"&&finalized?.status==="FINALIZED"&&finalized?.source_status==="FINALIZED_EOD"&&typeof finalized.display_score==="number"&&Number.isFinite(finalized.display_score)?`<p class="hsC4OfficialReference"><span>已驗證正式</span><span><time datetime="${esc(finalized.trading_date)}">${esc(finalized.trading_date)}</time>｜${homeC4DisplayNumber(finalized.score)} 分</span></p>`:"";
+    const last=reference?.items?.[row.symbol],lastReference=status==="UNAVAILABLE"&&last?`<p class="hsC4OfficialReference hsC4LastLiveReference"><span>盤中參考・非即時</span><span><time datetime="${esc(last.market_as_of)}">${homeC4ClockText(last.market_as_of)}</time>｜${homeC4DisplayNumber(last.score)} 分</span></p>`:"";
+    const eligible=status!=="UNAVAILABLE",leader=eligible&&index===0;
+    return`<article class="hsDashboardC4Card ${leader?"is-leader":"is-compact"}" data-c4-symbol="${esc(row.symbol)}" data-c4-source="${status}" role="button" tabindex="0" aria-label="查看 ${esc(row.symbol)} ETF 詳情"><div class="hsC4Rank"${eligible?' aria-label="'+(row.useLive?"盤中":"正式")+"排名 "+(index+1)+'"':' aria-label="不列入排名"'}>${eligible?index+1:"—"}</div><header><span class="hsC4Identity">${esc(row.symbol)}<small>${esc(row.name)}</small></span><i class="${!eligible?"is-unavailable":row.useLive?"is-live":"is-final"}">${esc(displayStatus)}</i></header><div class="hsC4CardScore"><b>${homeC4DisplayNumber(row.rawScore)}</b><strong>${esc(row.tier)}</strong></div>${leader?'<div class="hsC4LeaderBody">':''}<dl><div><dt>vs 前次正式</dt><dd class="hsC4DeltaValue ${deltaTone}">${esc(delta)}</dd></div>${trackMetrics}<div class="hsC4ThresholdMetric"><dt>${esc(nextText)}</dt><dd>${nextDetail}</dd></div></dl>${trajectory}${leader?'</div>':''}${lastReference}${formalReference}</article>`;
   });
   const waiting=(longs||[]).find(item=>item?.id==="009815");
   const waitingPreviousDate=premarket?homeC4LatestPreviousSessionDate(String(dualTrack?.target_date||taipeiToday())):"";
-  cards.push(`<article class="hsDashboardC4Card is-unavailable" data-c4-symbol="009815" data-c4-source="WAIT_NATIVE" role="button" tabindex="0" aria-label="查看 009815 ETF 詳情"><div class="hsC4Rank">6</div><header><span class="hsC4Identity">009815<small>${esc(waiting?.name||"大華美國 MAG7+")}</small></span><i class="is-wait-native-label"><b>等待原生資料</b><small>WAIT_NATIVE</small></i></header><div class="hsC4Wait"><b>原生盤中資料尚未取得</b><small>系統不使用替代值估算</small></div>${waitingPreviousDate?`<div class="hsC4PreviousSessionWait"><span>${homeC4SummaryDate(waitingPreviousDate)}</span><b>等待原生資料</b><small>WAIT_NATIVE</small></div>`:""}</article>`);
+  cards.push(`<article class="hsDashboardC4Card is-unavailable" data-c4-symbol="009815" data-c4-source="WAIT_NATIVE" role="button" tabindex="0" aria-label="查看 009815 ETF 詳情"><div class="hsC4Rank" aria-label="不列入排名">—</div><header><span class="hsC4Identity">009815<small>${esc(waiting?.name||"大華美國 MAG7+")}</small></span><i class="is-wait-native-label"><b>等待原生資料</b><small>WAIT_NATIVE</small></i></header><div class="hsC4Wait"><b>原生盤中資料尚未取得</b><small>系統不使用替代值估算</small></div>${waitingPreviousDate?`<div class="hsC4PreviousSessionWait"><span>${homeC4SummaryDate(waitingPreviousDate)}</span><b>等待原生資料</b><small>WAIT_NATIVE</small></div>`:""}</article>`);
   return cards.join("");
 }
 function selectDecisionCenterLiveMove(dualTrack){
   if(dualTrack?.market_state!=="OPEN")return {status:"OFF_SESSION",item:null};
-  const rows=[...LONG_RADAR_SCORED_CODES].map(symbol=>dualTrack?.items?.[symbol]).filter(item=>item?.live?.display_eligible===true&&Number.isFinite(Number(item.live.delta_vs_official)));
+  const rows=[...LONG_RADAR_SCORED_CODES].map(symbol=>dualTrack?.items?.[symbol]).filter(item=>item?.live?.display_eligible===true&&Number.isFinite(item.live.delta_vs_official));
   const item=rows.sort((a,b)=>Math.abs(Number(b.live.delta_vs_official))-Math.abs(Number(a.live.delta_vs_official))||a.ticker.localeCompare(b.ticker))[0]||null;
   return {status:item?"READY":"UNAVAILABLE",item};
 }
@@ -3641,12 +3692,12 @@ function renderDecisionCenter(longs,dualTrack,leverageState){
   const health=decisionCenterSystemHealth({dualTrack,officialRows,historyBySymbol:officialC4HistoryViewModel(finalizedCoreScoreHistoryArtifact),leverageState,cnnSnapshot:cnnGaugePresentation().snapshot,forwardState:{available:Array.isArray(forwardRecords),status:Array.isArray(forwardRecords)?"READY":"FAIL_CLOSED",detail:Array.isArray(forwardRecords)?`${forwardRecords.length} 筆驗證紀錄｜功能可用`:"驗證資料無法讀取"},adHocState:{available:typeof window.HSFinalCoreProduction?.buildAdHocScore==="function"},targetDate:dualTrack?.target_date||taipeiToday(),now:new Date()});
   const live=liveMove.item?.live,liveReady=marketState==="OPEN"&&liveMove.status==="READY",liveLabel=liveReady?"LIVE":marketState==="CLOSED"?"收盤":marketState==="PREMARKET"?"盤前":marketState==="HOLIDAY"?"休市":"UNAVAILABLE",liveTone=liveReady?"is-live":liveLabel==="UNAVAILABLE"?"is-warning":"is-neutral";
   const latestLive=[...LONG_RADAR_SCORED_CODES].map(symbol=>dualTrack?.items?.[symbol]?.live?.market_as_of).filter(Boolean).sort().at(-1);
-  const focusRows=sortDecisionCenterC4Rows(decisionCenterC4Rows(dashboardOfficialRows,longs,dualTrack),"score"),focus=focusRows[0],focusNext=focus?.next,focusDistance=focusNext?.highest?"最高決策區":Number.isFinite(focusNext?.distance)?`${decisionCenterDistanceText(focusNext.distance)} 分`:"—",focusStatus=!Number.isFinite(focus?.score)?"UNAVAILABLE":focus?.useLive?"LIVE":health.marketState==="PREMARKET"?"前日 FINAL":"FINAL",focusThreshold=focusNext?.highest?"已在最高決策區":Number.isFinite(focusNext?.distance)?`距${focusNext.nextLabel||"下一級"}僅 ${focusDistance}`:"門檻資料暫缺",focusThresholdDetail=focusNext?.highest?"維持紀律，等待布局":Number.isFinite(focusNext?.distance)?`再增加 ${focusDistance}即進入下一級`:focus?.unavailableReason||"維持觀察 · 等待時機";
+  const focusRows=sortDecisionCenterC4Rows(decisionCenterC4Rows(dashboardOfficialRows,longs,dualTrack),"score"),focus=focusRows.find(row=>Number.isFinite(row.score)),focusNext=focus?.next,focusDistance=focusNext?.highest?"最高決策區":Number.isFinite(focusNext?.distance)?`${decisionCenterDistanceText(focusNext.distance)} 分`:"—",focusStatus=!focus?"UNAVAILABLE":focus.useLive?"LIVE":health.marketState==="PREMARKET"?"前日 FINAL":"FINAL",focusThreshold=focusNext?.highest?"已在最高決策區":Number.isFinite(focusNext?.distance)?`距${focusNext.nextLabel||"下一級"}僅 ${focusDistance}`:"門檻資料暫缺",focusThresholdDetail=focusNext?.highest?"維持紀律，等待布局":Number.isFinite(focusNext?.distance)?`再增加 ${focusDistance}即進入下一級`:"無可列入排名的有效分數";
   const lastUpdate=liveReady?(formatHomeQuoteTime(latestLive)||"—"):Number.isFinite(focus?.score)?(formatHomeQuoteTime(highest?.asOf)||highest?.date||"—"):"尚無今日有效盤中資料";
   const leverage=decisionCenterLeverageSummary(leverageState),cnnView=cnnGaugePresentation(),healthTone=health.level==="HEALTHY"?"is-ok":"is-warning";
   const compact=$("#hsDecisionCompact");
-  if(compact)compact.textContent=`${focus?.symbol||highest?.symbol||"—"} · ${Number.isFinite(focus?.score)?focus.score+" 分":"—"} · ${focus?.tier||highest?.tier||"資料更新中"}`;
-host.innerHTML=`<div class="hsCoreDecisionHero"><div class="hsCoreIdentity"><span>${esc(focus?.symbol||highest?.symbol||"—")}</span><b>${esc(focus?.name||"正式資料暫不可用")}</b><small>${esc(focus?.tier||highest?.tier||"資料更新中")} ｜ 長期趨勢</small></div><div class="hsCoreHeroScore"><span>目前分數 <i>${focusStatus}</i></span><b>${Number.isFinite(focus?.score)?focus.score:"—"}<small>分</small></b><strong>${esc(focus?.tier||highest?.tier||"UNAVAILABLE")}</strong></div><div class="hsCoreThreshold"><span>距下一級門檻</span><b>${esc(focusThreshold)}</b><small>${esc(focusThresholdDetail)}</small></div></div>`;
+  if(compact)compact.textContent=`${focus?.symbol||"—"} · ${focus?focus.score+" 分":"—"} · ${focus?.tier||"資料更新中"}`;
+host.innerHTML=`<div class="hsCoreDecisionHero"><div class="hsCoreIdentity"><span>${esc(focus?.symbol||"—")}</span><b>${esc(focus?.name||"目前無有效排名")}</b><small>${esc(focus?.tier||"資料更新中")} ｜ 長期趨勢</small></div><div class="hsCoreHeroScore"><span>目前分數 <i>${focusStatus}</i></span><b>${focus?focus.score:"—"}<small>分</small></b><strong>${esc(focus?.tier||"UNAVAILABLE")}</strong></div><div class="hsCoreThreshold"><span>距下一級門檻</span><b>${esc(focusThreshold)}</b><small>${esc(focusThresholdDetail)}</small></div></div>`;
   renderHomeDataHealth(dualTrack,health,leverageState);
   const caption=$("#hsDecisionMarketCaption");if(caption)caption.textContent=health.marketState==="PREMARKET"?"目前顯示前一交易日收盤資料":`${decisionCenterMarketLabel(health.marketState)} · 掌握下一步佈局`;
   renderDecisionCenterHeader(dualTrack,health);
@@ -5489,7 +5540,7 @@ async function load(){
     refreshAllDecisionModels();all.forEach(captureFormalState);renderTop();renderCards();renderChecks();renderTable();renderEvents();
     await Promise.allSettled([loadNews(all[0].date),loadChipData(),loadMarginRisk(),loadTrumpNews(),refreshCnnFearGreed(),loadFuturesPosition(),loadMarketEvents()]);
     refreshAllDecisionModels();all.forEach(captureFormalState);recordSuccessfulMarketAsOf(formalCloseMarketAsOf(all));saveDailyLongRankSnapshot(all.filter(item=>LONG_RADAR_CODES.has(item.id)));
-    if(!liveCanonicalCoreSnapshots.length)await loadCanonicalCoreLedger().catch(()=>null);
+    if(!liveCanonicalCoreSnapshots.length)await refreshLiveQuotes({force:true});
     const canonicalForHome=currentCanonicalCoreSnapshot(taipeiToday());
     if(canonicalForHome&&!applyCanonicalCoreSnapshot(canonicalForHome))liveRadarRefreshAttempt={verified:false,status:"failed",trading_date:canonicalForHome?.trading_date||"",slot:canonicalForHome?.slot||"",error:"canonical_core_snapshot_invalid"};
     renderMarket();renderTrump();renderSentiment();renderEvents();renderTop();renderCards();renderTable();
@@ -5502,7 +5553,7 @@ async function load(){
 }
 $("#token").value=localStorage.getItem(FINMIND_TOKEN_STORAGE_KEY)||"";
 $("#saveToken").addEventListener("click",()=>{localStorage.setItem(FINMIND_TOKEN_STORAGE_KEY,$("#token").value.trim());etfDataPromises.clear();load()});
-$("#reload").addEventListener("click",()=>{etfDataPromises.clear();load()});
+$("#reload").addEventListener("click",()=>{void refreshLiveQuotes({force:true});etfDataPromises.clear();load()});
 $("#liveQuoteProxyUrl").value=localStorage.getItem(LIVE_QUOTE_PROXY_KEY)||"";
 $("#saveLiveQuoteProxy").addEventListener("click",async()=>{
   const value=HSLiveMarketCore.validProxyUrl($("#liveQuoteProxyUrl").value,location.href);
@@ -5533,6 +5584,7 @@ document.addEventListener("visibilitychange",()=>{
   }
 });
 window.addEventListener("online",()=>{liveDiagnosticRecord("online",{navigator_online:true});refreshLiveQuotes({force:true});if(all.length)renderTop();scheduleLongRankRefresh()});
+window.addEventListener("pageshow",event=>{if(event.persisted&&!document.hidden){void refreshLiveQuotes({force:true});scheduleLongRankRefresh()}});
 window.addEventListener("offline",()=>{liveDiagnosticRecord("offline",{navigator_online:false,error_category:"NETWORK_OFFLINE",error_message_sanitized:"NETWORK_OFFLINE"});if(all.length)renderTop()});
 navigator.serviceWorker?.addEventListener?.("controllerchange",()=>{liveDiagnosticRecord("service_worker_controller_change",{service_worker_controlled:Boolean(navigator.serviceWorker.controller),service_worker_version:navigator.serviceWorker.controller?.scriptURL||"NONE"});refreshLiveQuotes({force:true})});
 navigator.serviceWorker?.addEventListener?.("message",event=>{if(event.data?.type!=="HS_PUSH_SUBSCRIPTION_CHANGED")return;const push=window.HSRadarPushSubscriptionV1;if(!push)return;push.save(localStorage,{...push.load(localStorage),enabled:false,status:"EXPIRED"});refreshRadarPushSettings()});

@@ -110,5 +110,5 @@ assert.match(source,/trackStarted=row\.series\.length>0&&row\.trajectoryDate===d
 assert.match(source,/homeC4Sparkline\(row\.series,row\.symbol,emptyMessage,row\.trajectoryDate\)/);
 assert.match(source,/waitingPreviousDate[\s\S]*等待原生資料[\s\S]*WAIT_NATIVE/);
 assert.match(html,/function applyLiveCoreState\(sequence/);
-assert.match(html,/archiveAccepted[\s\S]*archivedIntradayCoreSnapshots=archivedSnapshots/);
+assert.match(html,/function applyArchivedIntradayCoreState\(result\)[\s\S]*archivedIntradayCoreSnapshots=result.snapshots/);
 console.log("PASS previous-session intraday summary uses the nearest stored trajectory, switches away during today's track and preserves WAIT_NATIVE");
