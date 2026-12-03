@@ -68,6 +68,10 @@ for(const row of sandbox.decisionCenterC4Rows(officialRows,longs,liveView)){
 }
 const liveCards=sandbox.decisionCenterC4Cards(officialRows,longs,liveView);
 assert.match(liveCards,/is-leader" data-c4-symbol="00935" data-c4-source="LIVE"[^>]*><div class="hsC4Rank" aria-label="盤中排名 1">1/);
+liveView.items["0050"].live.delta_vs_official=99;
+vm.runInContext('homeC4SortMode="change"',sandbox);
+assert.match(sandbox.decisionCenterC4Cards(officialRows,longs,liveView),/^<article class="hsDashboardC4Card is-leader" data-c4-symbol="0050"[^>]*><div class="hsC4Rank" aria-label="盤中排名 5">5/);
+vm.runInContext('homeC4SortMode="score"',sandbox);
 console.log("PASS fresh complete 10/12 quotes use the unchanged 10/8 official baseline");
 
 for(const mutate of [p=>{p.trading_date="2026-10-08"},p=>{p.completeness="4/5"},
