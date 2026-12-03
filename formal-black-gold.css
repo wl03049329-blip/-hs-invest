@@ -2113,6 +2113,10 @@ footer{color:#746f67}
 #homeEtfBrief .hsC4OfficialReference span{white-space:nowrap;font-variant-numeric:tabular-nums}
 #homeEtfBrief .hsC4LastLiveReference{color:#d9a16b}
 #homeEtfBrief .hsC4Rank[aria-label="不列入排名"]{color:#a6a6a6}
+@media(max-width:340px){
+  /* Preserve the full date+score line with wider WebKit fallback glyphs. */
+  #homeEtfBrief .hsDashboardC4Card.is-compact[data-c4-source="UNAVAILABLE"]{padding-inline:7px!important}
+}
 #homeEtfBrief .hsDashboardC4Card[role="button"]:focus-visible{outline:2px solid #e4bf66;outline-offset:2px}
 #homeEtfBrief .hsDashboardC4Card[role="button"]:active{transform:scale(.99);border-color:#ddb85d!important}
 @media(prefers-reduced-motion:reduce){#homeEtfBrief .hsDashboardC4Card[role="button"]{transition:none}}
