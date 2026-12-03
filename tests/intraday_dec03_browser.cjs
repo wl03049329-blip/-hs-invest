@@ -96,7 +96,10 @@ async function check(browser,engine,width,base){
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.equal(fullHits,0);
     assert.deepEqual(errors,[]);
-    await page.locator('[data-c4-symbol="0050"]').screenshot({path:path.join(out,engine+"-"+width+"-stale-card.png")});
+    await page.locator('[data-c4-symbol="0050"]').evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-70,behavior:"instant"}));
+    // The data refresh legitimately replaces card DOM nodes. Capture the visible
+    // viewport instead of retaining an element handle between animation frames.
+    await page.screenshot({path:path.join(out,engine+"-"+width+"-stale-card.png"),animations:"disabled"});
     results.push({engine,width,threeReplayedRounds:"PASS",manualRefresh:"PASS",heldArchiveIsolation:"PASS",archiveFullFetches:fullHits,layout,status:"PASS"});
   }catch(e){
     results.push({engine,width,slot,hits,error:e.stack,errors,status:"FAIL",state:await page.evaluate(()=>window.HSLiveMarket?.state()).catch(()=>null)});
