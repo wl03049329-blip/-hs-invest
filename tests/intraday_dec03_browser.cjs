@@ -88,11 +88,13 @@ async function check(browser,engine,width,base){
     assert.equal(await page.locator('#hsDashboardC4Grid [data-c4-source="FINAL"]').count(),0);
     assert.match(await page.locator('#hsDecisionRoomGrid').textContent(),/目前無有效排名/);
     assert.equal(await page.evaluate(()=>window.HSLiveMarket.state().renderState),"SNAPSHOT_STALE");
-    const layout=await page.locator(".hsC4OfficialReference").evaluateAll(nodes=>nodes.map(el=>{
+    await page.locator("#homeEtfBrief .hsC4OfficialReference").first().waitFor({state:"visible"});
+    const layout=await page.evaluate(()=>[...document.querySelectorAll("#homeEtfBrief .hsC4OfficialReference")].map(el=>{
       const r=el.getBoundingClientRect(),card=el.closest("article").getBoundingClientRect();
       return {height:r.height,width:r.width,card:card.width,scroll:el.scrollWidth,client:el.clientWidth};
     }));
-    assert.ok(layout.every(x=>x.height<43&&x.width>x.card/2&&x.scroll<=x.client+1),JSON.stringify(layout));
+    assert.equal(layout.length,10);
+    assert.ok(layout.every(x=>x.height>0&&x.height<43&&x.width>x.card/2&&x.scroll<=x.client+1),JSON.stringify(layout));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.equal(fullHits,0);
     assert.deepEqual(errors,[]);
