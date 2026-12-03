@@ -8,8 +8,8 @@
   "volume_unit": "SHARES",
   "verified": true,
   "requested_start": "2026-09-01",
-  "requested_end": "2026-12-02",
-  "fetched_at": "2026-12-02T10:03:31.269480+00:00",
+  "requested_end": "2026-12-03",
+  "fetched_at": "2026-12-03T12:09:59.584730+00:00",
   "base_source_sha256": "7b94bf8e51b97c0069515474b0b4c4f588c87ea827591ea51638a881fa596ffb",
   "base_last_date": "2026-09-18",
   "overlap": {
@@ -450,38 +450,47 @@
       "min": 10.92,
       "close": 10.95,
       "Trading_Volume": 1206122
+    },
+    {
+      "date": "2026-12-03",
+      "stock_id": "009815",
+      "open": 10.95,
+      "max": 11.02,
+      "min": 10.9,
+      "close": 11.01,
+      "Trading_Volume": 1378074
     }
   ],
   "dividends": [],
   "action_coverage": {
     "start": "2026-09-01",
-    "end": "2026-12-02"
+    "end": "2026-12-03"
   },
   "action_checks": [
     {
       "source": "exDailyQ",
       "matches": [],
-      "sha256": "a8a396b701c0db195b7a867f6097bd4a08cc12be6456ff994c3134aac09268cf"
+      "sha256": "408c1fa1c9389236fc200349df7efa979b6e512c1a5f70693fe2a05145edbff7"
     },
     {
       "source": "etfSplitRslt",
       "matches": [],
-      "sha256": "750e2cd2d48555a9702b2f45ba740b1755a0b0079aa2fd8bfe0384302d7190d2"
+      "sha256": "00d9a98c8263701b9d193ac779307f641a299ff56754811e5c7c90c468f6d8eb"
     },
     {
       "source": "etfRvsRslt",
       "matches": [],
-      "sha256": "2ed9a7ab93fcf3ca726c456043f24de2ec2cb6bbf69cd9f096b3b9d47b0f3ff9"
+      "sha256": "bb0b023e00d7f88ef5aea8456e26402a62e1750376d0800542819743bdc8a5e8"
     },
     {
       "source": "revivt",
       "matches": [],
-      "sha256": "d57d1b1f5b3e5ddc729bebced36c1253842cd6820edcdcc6fd7fbd48a857a932"
+      "sha256": "d011788a67526a1d499758b8d431f4712af8056af332b3d3ff2ad80c4b43de69"
     },
     {
       "source": "pvChgRslt",
       "matches": [],
-      "sha256": "750e2cd2d48555a9702b2f45ba740b1755a0b0079aa2fd8bfe0384302d7190d2"
+      "sha256": "00d9a98c8263701b9d193ac779307f641a299ff56754811e5c7c90c468f6d8eb"
     }
   ],
   "evidence": [
@@ -1939,29 +1948,70 @@
       "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F02&response=json",
       "fetched_at": "2026-12-02T10:03:31.269480+00:00",
       "sha256": "750e2cd2d48555a9702b2f45ba740b1755a0b0079aa2fd8bfe0384302d7190d2"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code=009815&date=2026%2F12%2F01&response=json",
+      "fetched_at": "2026-12-03T12:09:19.890285+00:00",
+      "sha256": "57bdbbfdad969388ee3e76d16277cae429bfb8f16cc6504d0fb43d8e1c84f9d5"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026%2F12%2F03&response=json",
+      "fetched_at": "2026-12-03T12:09:40.861093+00:00",
+      "sha256": "12f8528899b6b00871fdf5d2098cf2f72649eaba931f229c229a9bb6d3fdfdc2"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/indexInfo/inx?date=2026%2F12%2F01&response=json",
+      "fetched_at": "2026-12-03T12:09:16.577387+00:00",
+      "sha256": "768d182f8bf37bfe076df4a22b83a8dfabcd635c6ebd6fcb80b0f5f1b4a85ad2"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=2026%2F09%2F01&endDate=2026%2F12%2F03&response=json",
+      "fetched_at": "2026-12-03T12:09:45.469648+00:00",
+      "sha256": "408c1fa1c9389236fc200349df7efa979b6e512c1a5f70693fe2a05145edbff7"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/etfSplitRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F03&response=json",
+      "fetched_at": "2026-12-03T12:09:48.999062+00:00",
+      "sha256": "00d9a98c8263701b9d193ac779307f641a299ff56754811e5c7c90c468f6d8eb"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/etfRvsRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F03&response=json",
+      "fetched_at": "2026-12-03T12:09:52.727648+00:00",
+      "sha256": "bb0b023e00d7f88ef5aea8456e26402a62e1750376d0800542819743bdc8a5e8"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/revivt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F03&response=json",
+      "fetched_at": "2026-12-03T12:09:56.319956+00:00",
+      "sha256": "d011788a67526a1d499758b8d431f4712af8056af332b3d3ff2ad80c4b43de69"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F03&response=json",
+      "fetched_at": "2026-12-03T12:09:59.584730+00:00",
+      "sha256": "00d9a98c8263701b9d193ac779307f641a299ff56754811e5c7c90c468f6d8eb"
     }
   ],
   "calendar_completeness": "TPEX_INDEX_SESSIONS_VERIFIED",
-  "expected_session_count": 205,
+  "expected_session_count": 206,
   "volume_verification": "Exact dailyQuotes shares; monthly rounded lots independently cross-checked, never multiplied to fabricate exact shares",
   "incremental_verification": {
     "start": "2026-12-01",
-    "end": "2026-12-02",
+    "end": "2026-12-03",
     "sessions": [
       "2026-12-01",
-      "2026-12-02"
+      "2026-12-02",
+      "2026-12-03"
     ],
     "provider": "TPEx/dailyQuotes",
     "overlap_count": 1,
-    "parent_content_sha256": "e507572e3fe9f501264c478a8643804388db3007ba4baaff999d6c711be7f784",
+    "parent_content_sha256": "f0a71640dbf895d79edd4bd9cf1d4ae29a47f97d9fdae5ce7b0ca2db26838c51",
     "corporate_actions": "VERIFIED",
     "calendar_evidence": [
       {
         "url": "https://www.tpex.org.tw/www/zh-tw/indexInfo/inx?date=2026%2F12%2F01&response=json",
-        "fetched_at": "2026-12-02T10:02:41.875036+00:00",
-        "sha256": "ee0e509b1e1697a5999b782acaaaed59b85b82dfbd8c863efdac68ee720eef1d"
+        "fetched_at": "2026-12-03T12:09:16.577387+00:00",
+        "sha256": "768d182f8bf37bfe076df4a22b83a8dfabcd635c6ebd6fcb80b0f5f1b4a85ad2"
       }
     ]
   },
-  "content_sha256": "f0a71640dbf895d79edd4bd9cf1d4ae29a47f97d9fdae5ce7b0ca2db26838c51"
+  "content_sha256": "6463359138822d63e4575a3adcbf854562450ec1e08273bd17d7e418f56a110c"
 }
