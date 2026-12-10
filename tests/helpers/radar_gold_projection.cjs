@@ -7,6 +7,7 @@ const baseline='fc292ce84a2bfe71c87c2fea8cf9a6289533410b';
 // Narrow UI-only gate for the RC3 WebKit sticky-toolbar correction.
 slices.push(["let radarV4CompactFrame=","function buildRadarV2Card(","29e3fee90981ab206c4279de96fc3060ea0bf32d9c584c0af9c452f2c9568cea"]);
 module.exports=function(source){
+ if(source.includes('intraday-home-chart-v1.json?ts='))source=require('./intraday_dec03_projection.cjs')(source);
  const old=cp.execFileSync('git',['show',baseline+':index.html'],{maxBuffer:8e6}).toString();
  const block=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return s.slice(i,j);};
  // V4.1 is projected back to the reviewed V4.0 only at three pinned

@@ -11,6 +11,18 @@ function build({root=ROOT,out,commit,runId=process.env.GITHUB_RUN_ID||'LOCAL_PRE
  if(!out||!/^([a-f0-9]{40})$/.test(commit))throw Error('EXACT_BUILD_COMMIT_REQUIRED');out=path.resolve(out);if(out===root||root.startsWith(out+path.sep))throw Error('UNSAFE_OUTPUT');if(fs.existsSync(out))throw Error('OUTPUT_ALREADY_EXISTS');fs.mkdirSync(out,{recursive:true});
  const files=cp.execFileSync('git',['ls-files','-z','--cached','--others','--exclude-standard'],{cwd:root,encoding:'utf8',maxBuffer:8e6}).split('\0').filter(Boolean);for(const n of new Set(files)){if(n.startsWith('.git')||n.startsWith('.agents/')||n.startsWith('.codex/'))continue;const src=path.join(root,n);if(!fs.statSync(src).isFile())continue;const dest=path.join(out,n);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(src,dest);}
  const version=JSON.parse(fs.readFileSync(path.join(root,'version.json'),'utf8')).version;if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('VERSION_INVALID');
+ // Keep the audit archive byte-identical; the home chart only needs two sessions.
+ // This market sidecar is intentionally not a version-pinned Worker shell asset.
+ const archive=JSON.parse(fs.readFileSync(path.join(root,'intraday-core-snapshots-v1.json'),'utf8'));
+ const sourceRows=archive.snapshots.filter(s=>s.status==='SUCCESS'&&s.snapshot_type==='INTRADAY_CORE'&&/^\d{4}-\d{2}-\d{2}$/.test(s.trading_date));
+ const recentDates=new Set([...new Set(sourceRows.map(s=>s.trading_date))].sort().slice(-2));
+ const chartRows=sourceRows.filter(s=>recentDates.has(s.trading_date)).map(s=>{
+  const {schema_version,snapshot_type,status,trading_date,slot,score_version,source_completeness,captured_at,calculated_at,market_as_of,source}=s;
+  const items=Object.fromEntries(Object.entries(s.items||{}).map(([symbol,row])=>[symbol,
+   {status:row.status,score:row.score,display_score:row.display_score,freshness:row.freshness,score_version:row.score_version,market_as_of:row.market_as_of}]));
+  return {schema_version,snapshot_type,status,trading_date,slot,score_version,source_completeness,captured_at,calculated_at,market_as_of,source,items};
+ });
+ fs.writeFileSync(path.join(out,'intraday-home-chart-v1.json'),JSON.stringify({schema_version:1,artifact:'HS_HOME_INTRADAY_CHART_V1',generated_at:archive.generated_at,snapshots:chartRows})+'\n');
  const worker=fs.readFileSync(path.join(root,'push-service-worker.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'app-update-worker.js'),'utf8').replaceAll('__HS_BUILD_COMMIT__',commit),workerHash=hash(Buffer.from(worker));fs.writeFileSync(path.join(out,'push-service-worker.js'),worker);
  let html=fs.readFileSync(path.join(root,'index.html'),'utf8');html=html.replace('data-build-sha="PENDING"','data-build-sha="'+commit+'"').replace('name="hs-app-build-sha" content="LOCAL"','name="hs-app-build-sha" content="'+commit+'"');for(const[k,v]of Object.entries({'hs-app-version':version,'hs-app-commit':commit,'hs-app-worker-sha':workerHash}))html=html.replace(new RegExp('(name="'+k+'" content=")[^"]*'),'$1'+v);
  const assets=new Map();function asset(name,url){const bytes=fs.readFileSync(path.join(out,name)),sha256=hash(bytes);assets.set(url,{url,sha256,bytes:bytes.length});return{bytes,sha256};}

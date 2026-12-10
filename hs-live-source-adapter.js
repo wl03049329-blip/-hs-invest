@@ -27,7 +27,8 @@
   }
 
   function unavailable(reason,payload=null,diagnostics={}){
-    return{source:"railway",status:"UNAVAILABLE",reason:String(reason||"RAILWAY_SOURCE_UNAVAILABLE"),snapshots:[],market_state:String(payload?.market_state||"UNAVAILABLE"),trading_date:String(payload?.trading_date||""),diagnostics:{...diagnostics}};
+    const reject=String(reason||"RAILWAY_SOURCE_UNAVAILABLE");
+    return{source:"railway",status:"UNAVAILABLE",reason:reject,snapshots:[],market_state:String(payload?.market_state||"UNAVAILABLE"),trading_date:String(payload?.trading_date||""),diagnostics:{freshness_check:"REJECTED",reject_reason:reject,...diagnostics}};
   }
 
   function railwayToCanonical(payload,{targetDate,scoreVersion,symbols,now=new Date(),maxAgeSeconds=600}={}){
@@ -51,7 +52,7 @@
     return{source:"railway",status:"AVAILABLE",reason:null,snapshots:[snapshot],market_state:"OPEN",trading_date:tradingDate,diagnostics:{api_live_snapshot_count:1,api_latest_snapshot_time:asOf,freshness_check:"ACCEPTED",reject_reason:null,maximum_quote_age_sec:ages.length?Math.round(Math.max(...ages)):null,threshold_sec:maxAgeSeconds}};
   }
 
-  async function loadRailway({fetchImpl=typeof fetch!=="undefined"?fetch:null,endpoint=DEFAULT_RAILWAY_URL,signal,targetDate,scoreVersion,symbols,now=new Date(),timeoutMs=10000}={}){
+  async function loadRailway({fetchImpl=typeof fetch!=="undefined"?fetch:null,endpoint=DEFAULT_RAILWAY_URL,signal,targetDate,scoreVersion,symbols,now,timeoutMs=10000}={}){
     if(typeof fetchImpl!=="function")throw new Error("FETCH_UNAVAILABLE");
     const controller=new AbortController(),abort=()=>controller.abort(signal?.reason),timer=setTimeout(()=>controller.abort(new Error("RAILWAY_TIMEOUT")),timeoutMs);
     if(signal?.aborted)abort();else signal?.addEventListener?.("abort",abort,{once:true});
@@ -59,7 +60,9 @@
     try{
       const response=await fetchImpl(endpoint,{cache:"no-store",signal:controller.signal,headers:{Accept:"application/json"}});
       if(!response?.ok){const error=new Error(`RAILWAY_HTTP_${response?.status||0}`);error.httpStatus=Number(response?.status||0);throw error}
-      const result=railwayToCanonical(await response.json(),{targetDate,scoreVersion,symbols,now});
+      const payload=await response.json();
+      // A valid batch published during the GET cannot be judged against its request start.
+      const result=railwayToCanonical(payload,{targetDate,scoreVersion,symbols,now:now??new Date()});
       return{...result,diagnostics:{...(result.diagnostics||{}),request_start_time:requestStartTime,request_end_time:new Date().toISOString(),api_fetch_status:Number(response.status||200),api_fetch_ms:Date.now()-requestStart}};
     }catch(error){
       error.liveDiagnostics={request_start_time:requestStartTime,request_end_time:new Date().toISOString(),api_fetch_status:Number(error?.httpStatus||0),api_fetch_ms:Date.now()-requestStart};

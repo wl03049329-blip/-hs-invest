@@ -1,0 +1,52 @@
+name: Intraday incident regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - tests/intraday_dec03_browser.cjs
+      - tests/test_intraday_dec03_pipeline.js
+      - .github/workflows/intraday-incident-regression.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify LIVE, FINAL, dashboard and archive separation
+        run: |
+          node --test tests/test_intraday_dec03_pipeline.js
+          node tests/test_hs_live_source_adapter.js
+          node tests/test_hs_live_home_phase2.js
+          node tests/test_live_archive_resilience.js
+          node tests/test_live_incident_consistency.js
+          node tests/test_continuous_intraday_live_p0.js
+          node tests/test_decision_center_phase2.js
+          node tests/test_header_market_pill.js
+          node scripts/build_stable_app.cjs "$RUNNER_TEMP/hs-incident-site"
+      - name: Set up Chrome and WebKit
+        timeout-minutes: 6
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hs-browser" playwright-core@1.62.1
+          google-chrome --version
+          "$RUNNER_TEMP/hs-browser/node_modules/.bin/playwright-core" install --with-deps webkit
+          echo "NODE_PATH=$RUNNER_TEMP/hs-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Replay three archived updates, exercise live refresh and check mobile layout
+        timeout-minutes: 6
+        run: node tests/intraday_dec03_browser.cjs "$RUNNER_TEMP/hs-incident-site" "$RUNNER_TEMP/hs-incident-evidence/browser"
+      - name: Verify existing Stable App PWA updates
+        timeout-minutes: 12
+        run: HS_APP_TEST_OUT="$RUNNER_TEMP/hs-incident-evidence/pwa" node tests/stable_app_update_browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: intraday-incident-test-evidence
+          path: |
+            ${{ runner.temp }}/hs-incident-evidence/browser
+            ${{ runner.temp }}/hs-incident-evidence/pwa/results.json
+            ${{ runner.temp }}/hs-incident-evidence/pwa/partial.json
+          retention-days: 14
