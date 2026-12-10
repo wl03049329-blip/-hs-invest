@@ -1,39 +1,40 @@
 {
   "version": 1,
-  "updated_at": "2026-12-08T19:40:07.471413Z",
-  "data_date": "2026-12-08",
+  "updated_at": "2026-12-10T02:13:27.849123Z",
+  "data_date": "2026-12-09",
   "foreign_tx": {
-    "long": 10551,
-    "short": 107636,
-    "net": -97085,
-    "net_change": -107
+    "long": 10842,
+    "short": 108305,
+    "net": -97463,
+    "net_change": -378
   },
   "estimated_non_institutional_mtx": {
-    "long": 22076,
-    "short": 26367,
-    "net": -4291,
-    "net_change": 1164
+    "long": 22197,
+    "short": 27817,
+    "net": -5620,
+    "net_change": -1329
   },
   "estimated_non_institutional_tmf": {
-    "long": 70661,
-    "short": 41833,
-    "net": 28828,
-    "net_change": -4953
+    "long": 72551,
+    "short": 41030,
+    "net": 31521,
+    "net_change": 2693
   },
   "methodology": "外資臺股期貨採期交所三大法人未平倉資料。MTX/TMF 非三大法人部位推估＝一般交易時段、相同交易日、同商品所有有效月份（含 MTX 週契約）全市場未平倉量，分別扣除自營商、投信、外資及陸資的多方／空方未平倉口數。",
   "source_status": {
     "aligned": true,
     "freshness": "SOURCE_FALLBACK",
     "source_provider": "TAIFEX_OFFICIAL_CSV",
-    "source_checked_at": "2026-12-08T19:40:07.471413Z",
-    "latest_expected_trading_date": "2026-12-08",
+    "source_checked_at": "2026-12-10T02:13:27.849123Z",
+    "latest_expected_trading_date": "2026-12-09",
     "lag_trading_days": 0,
     "net_change_available": true,
-    "net_change_baseline_date": "2026-12-07",
+    "net_change_baseline_date": "2026-12-08",
     "session_scope": "一般交易時段未平倉量",
     "mtx_contract_scope": [
       "202612",
       "202612W2",
+      "202612W4",
       "202701",
       "202702",
       "202703",
@@ -51,7 +52,7 @@
     "institutional_source": "https://openapi.taifex.com.tw/v1/MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate",
     "market_source": "https://openapi.taifex.com.tw/v1/DailyMarketReportFut",
     "diagnostics": [
-      "TAIFEX_PRIMARY:SOURCE_NOT_READY:2026-12-07"
+      "TAIFEX_PRIMARY:SOURCE_NOT_READY:2026-12-08"
     ]
   }
 }
