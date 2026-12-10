@@ -1,0 +1,71 @@
+name: Home market data freshness checks
+on:
+  pull_request:
+    paths:
+      - .github/workflows/home-data-freshness-checks.yml
+      - .github/workflows/update-home-market-cycle.yml
+      - .github/workflows/hs-stable-pages.yml
+      - home-taiex-display.js
+      - home-tmf-core.js
+      - scripts/update_cnn_fear_greed.py
+      - scripts/update_futures_position.py
+      - scripts/update_home_tmf.py
+      - scripts/update_home_taiex.cjs
+      - scripts/home_market_clock.py
+      - scripts/home_market_heartbeat.py
+      - scripts/home_market_cycle.py
+      - scripts/publish_home_market_cycle.py
+      - scripts/summarize_home_market_audit.py
+      - scripts/verify_stable_pages.py
+      - scripts/update_official_margin_balance.py
+      - tests/test_home_taiex.js
+      - tests/test_home_tmf.js
+      - tests/test_update_cnn_fear_greed.py
+      - tests/test_official_margin_balance.py
+      - tests/test_home_market_cycle.py
+      - tests/test_taifex_calendar_2027.py
+      - tests/test_home_market_cloudflare_clock.mjs
+      - ops/home-market-clock.Dockerfile
+      - ops/cloudflare-home-market-clock.mjs
+      - ops/wrangler.home-market-clock.toml
+permissions:
+  contents: read
+jobs:
+  data-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -B -m unittest discover -s tests -p test_home_market_cycle.py
+          python3 -B -m unittest discover -s tests -p test_taifex_calendar_2027.py
+          python3 -B -m unittest discover -s tests -p test_futures_source_v2.py
+          node --test tests/test_home_market_cloudflare_clock.mjs
+          python3 -B -m unittest discover -s tests -p test_stable_pages_publication.py
+          python3 -B -m unittest discover -s tests -p test_official_margin_balance.py
+          python3 -B -m unittest discover -s tests -p test_home_tmf_transport.py
+          python3 -B tests/test_update_cnn_fear_greed.py
+          node --test tests/test_home_taiex.js tests/test_home_tmf.js
+          node tests/test_official_margin_balance.js
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Chrome and WebKit Stable App/PWA regression
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hs-browser" playwright-core@1.62.1
+          "$RUNNER_TEMP/hs-browser/node_modules/.bin/playwright-core" install --with-deps chrome webkit
+          export NODE_PATH="$RUNNER_TEMP/hs-browser/node_modules"
+          HS_APP_TEST_OUT="$RUNNER_TEMP/hs-home-pwa" node tests/stable_app_update_browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-data-freshness-evidence
+          path: ${{ runner.temp }}/hs-home-pwa/results.json
+          retention-days: 14

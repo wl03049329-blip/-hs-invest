@@ -48,5 +48,11 @@
     return {value:signed(x.net)+" 口",change:(d>0?"▲ ":d<0?"▼ ":"")+"較前交易日 "+signed(d)+" 口",
       tone:d>0?"rise":d<0?"fall":"flat",date:x.trade_date};
   }
-  return {key,valid,select,view};
+  function position(x,now=Date.now()){
+    if(!valid(x,now))return null;
+    const o=x.observations[1], groups=Object.values(o.institutional);
+    return {date:x.trade_date, long:o.market_open_interest-groups.reduce((sum,p)=>sum+p.long,0),
+      short:o.market_open_interest-groups.reduce((sum,p)=>sum+p.short,0), net:x.net, net_change:x.net_change};
+  }
+  return {key,valid,select,view,position};
 });

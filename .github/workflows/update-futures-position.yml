@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   update:
+    if: github.event_name != 'schedule' || vars.HS_HOME_MARKET_V2_ENABLED != '1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

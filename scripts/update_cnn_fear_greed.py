@@ -250,16 +250,31 @@ def write_payload_atomic(out_path: Path, payload: dict) -> None:
 
 def main(*, out_path: Path = OUT, fetcher=None) -> int:
     fetcher = fetcher or fetch_data
+    old = load_last_valid_data(out_path)
     try:
         payload = build_payload(fetcher())
     except Exception as exc:
         print(f"CNN_FETCH_FAILED error={type(exc).__name__}: {exc}")
-        if load_last_valid_data(out_path) is not None:
+        if old is not None:
             print(f"USING_LAST_VALID_DATA path={out_path}")
             return 0
         print(f"NO_LAST_VALID_DATA path={out_path}")
         return 1
 
+    if old is not None:
+        earlier = parse_timestamp(old["source_updated_at"])
+        incoming = parse_timestamp(payload["source_updated_at"])
+        if incoming < earlier:
+            print("CNN_RETAINED_OLDER_SOURCE_REJECTED")
+            return 0
+        if incoming == earlier:
+            core_fields = ("score", "sentiment", "previous")
+            if any(old.get(field) != payload[field] for field in core_fields):
+                print("CNN_SAME_TIMESTAMP_CONFLICT; retained prior verified record")
+                return 1
+            if old.get("history") or not payload.get("history"):
+                print("CNN_NO_CHANGE; source timestamp unchanged")
+                return 0
     write_payload_atomic(out_path, payload)
     print(f"Wrote CNN Fear & Greed score {payload['score']} to {out_path}")
     return 0
