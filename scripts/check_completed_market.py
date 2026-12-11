@@ -15,8 +15,10 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from urllib.request import urlopen
 from scripts.update_radar_daily import Client, expected_day, SYMBOLS, TZ
+from scripts.completed_market_target import MODULES, note, resolve, runtime_attempt
 
 SITE = "https://wl03049329-blip.github.io/-hs-invest/"
 REPO = "wl03049329-blip/-hs-invest"
@@ -170,15 +172,56 @@ def emit_report(report, destination):
     print(text)
 
 
+def audit_modules(client, now, requested, allow_recovery, *, budget=lambda _target: False):
+    from scripts.completed_market_recovery import ROUTES, attestation, eligible, recover
+    statuses = {}
+    routed = set()
+    for module in MODULES:
+        try:
+            intent = resolve(client, now, module, requested, os.environ.get("HS_COMPLETED_AUDIT_TRIGGER", "local"))
+        except (OSError, ValueError, RuntimeError):
+            statuses[module] = {"status": "UNVERIFIED", "reason": "TARGET_CALENDAR_UNVERIFIED"}
+            continue
+        deadline = dt.datetime.fromisoformat(intent["expected_deadline"])
+        target = intent["target_trading_date"]
+        if now < deadline or (module == "00631l" and os.environ.get("HS_00631L_ARCHIVE_ENABLED") != "1"):
+            statuses[module] = intent | {"status": "NOT_DUE"}
+            continue
+        state = attestation(Path(__file__).resolve().parents[1], SITE, module, target)
+        statuses[module] = intent | state
+        if state["status"] == "PUBLISHED_VERIFIED":
+            continue
+        workflow = ROUTES[module][0]
+        if workflow in routed:
+            statuses[module]["recovery"] = {"status": "SHARED_WRITER_ALREADY_EVALUATED"}
+            continue
+        if allow_recovery and eligible(target, now, deadline) and budget(target):
+            routed.add(workflow)
+            statuses[module]["recovery"] = recover(REPO, module, target, now, allow=True)
+    return statuses
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repair", action="store_true")
     parser.add_argument("--report", help="Exclusive JSON audit artifact, independent of subprocess stdout")
     parser.add_argument("--expected-only", action="store_true")
+    parser.add_argument("--module", choices=MODULES)
+    parser.add_argument("--target-date")
     parser.add_argument("--final-expected-only", action="store_true",
                         help="Calendar-verified candidate after13:30; NOT proof of official source readiness")
     args = parser.parse_args()
     now = dt.datetime.now(TZ)
+    if args.module:
+        if args.repair or args.expected_only or args.final_expected_only:
+            parser.error("--module is a target resolver, not an audit")
+        with tempfile.TemporaryDirectory(prefix="hs-market-calendar-") as directory, contextlib.redirect_stdout(sys.stderr):
+            intent = resolve(Client(directory), now, args.module, args.target_date or None,
+                             os.environ.get("HS_COMPLETED_AUDIT_TRIGGER") or os.environ.get("GITHUB_EVENT_NAME", "local"),
+                             runtime_attempt())
+            note(intent)
+        print(intent["target_trading_date"])
+        return
     # All triggers use actual market time. A delayed scheduled audit during the
     # session/pre18:00 handoff must not compare newly published market closes
     # to yesterday's expected bar. Pre-open/off-hours and date-only callers keep
@@ -186,13 +229,36 @@ def main():
     if not (args.expected_only or args.final_expected_only) and 9 <= now.hour < 18:
         emit_report(dict(healthy=None, deferred=True, reasons=["WAIT_COMPLETED_SESSION_GATE"], repair=[]), args.report)
         return
+    extended = os.environ.get("HS_COMPLETED_MODULE_AUDIT") == "1" and not (args.expected_only or args.final_expected_only)
     with tempfile.TemporaryDirectory(prefix="hs-market-calendar-") as directory, contextlib.redirect_stdout(sys.stderr):
-        expected, _, _ = expected_day(Client(directory), now, minimum_time=(13, 30) if args.final_expected_only else (18, 0))
+        client = Client(directory)
+        expected, _, _ = expected_day(client, now, minimum_time=(13, 30) if args.final_expected_only else (18, 0))
+        if extended:
+            # EOD Pages triggers and producer callbacks attest only, and cannot
+            # form an event-triggered dispatch loop. Existing cron is the writer.
+            allow = (args.repair and os.environ.get("HS_COMPLETED_AUDIT_TRIGGER") == "schedule"
+                     and os.environ.get("GITHUB_RUN_ATTEMPT") == "1")
+            history = []
+            if allow:
+                from scripts.completed_market_recovery import reader
+                try:
+                    history = reader(REPO, "completed-market-watchdog.yml",
+                                     (now - dt.timedelta(days=2)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+                except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                    allow = False
+            from scripts.completed_market_recovery import scheduled_budget
+            budget = lambda target: scheduled_budget(history, int(os.environ.get("GITHUB_RUN_ID") or "0"), target, now)
+            modules = audit_modules(client, now, args.target_date or None, allow, budget=budget)
     if args.expected_only or args.final_expected_only:
         print(expected)
         return
     report = inspect(expected, public_json("market-quotes.json"), public_json("data/radar-history/status-v1.json"), public_json("finalized-core-score-snapshots-v1.json"))
-    if args.repair and not report["healthy"]:
+    if extended:
+        report["modules"] = modules
+        report["reasons"] = [module + ":" + item["status"] for module, item in modules.items()
+                             if item["status"] not in {"PUBLISHED_VERIFIED", "NOT_DUE"}]
+        report["healthy"] = not report["reasons"]
+    elif args.repair and not report["healthy"]:
         report["repair_evidence"] = {}
         report["repair"] = repair(now, report["reasons"], evidence=report["repair_evidence"], expected=expected)
         # A producer-completion audit must prove publication, never wait for

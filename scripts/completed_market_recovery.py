@@ -1,0 +1,167 @@
+"""Bounded watchdog routing and evidence. Never equate a dispatch with publication."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+import subprocess
+
+from scripts.completed_market_target import MODULES
+from scripts.verify_stable_pages import verify, target_matches
+from scripts.update_radar_daily import TZ
+
+ROUTES = {
+    "final": ("finalize-core-score-history.yml", "target_date", {}),
+    "daily": ("update-radar-daily.yml", "as_of", {}),
+    "portfolio-twse": ("update-market-quotes.yml", "target_date", {"portfolio_market": "TWSE"}),
+    "portfolio-tpex": ("update-market-quotes.yml", "target_date", {"portfolio_market": "TPEx"}),
+    "00631l": ("audit-twse-close-capture.yml", "archive_target_date", {"archive_00631l": "true"}),
+    "futures": ("update-futures-position.yml", "target_date", {}),
+}
+CAP = 2
+COOLDOWN = dt.timedelta(minutes=30)
+
+
+def timestamp(value):
+    return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def recovery_policy(runs, now, module, target):
+    """Any active writer blocks dispatch; only dated recovery runs count against the cap."""
+    workflow = ROUTES[module][0]
+    prefix = f"HS recover {target} "
+    valid = [r for r in runs if r.get("head_branch") == "main"
+             and r.get("path", "").split("@", 1)[0] == ".github/workflows/" + workflow]
+    active = [r for r in valid if r.get("status") not in (None, "completed")]
+    if active:
+        return "RUN_IN_PROGRESS", None, active[0].get("id")
+    matching = [r for r in valid if r.get("event") == "workflow_dispatch"
+                and r.get("display_title", "").startswith(prefix)]
+    if len(matching) >= CAP:
+        return "RECOVERY_LIMIT", None, None
+    same_window = [r for r in valid if r.get("created_at") and
+                   dt.timedelta(0) <= now - timestamp(r["created_at"]) < COOLDOWN]
+    if same_window:
+        return "BOUNDED_COOLDOWN", None, None
+    if module == "final" and any(r.get("conclusion") == "failure" and
+            (r in matching or (
+                r.get("event") == "schedule" and r.get("created_at") and
+                timestamp(r["created_at"]).astimezone(TZ) >=
+                dt.datetime.combine(dt.date.fromisoformat(target), dt.time(13, 30), TZ)
+            )) for r in valid):
+        # The producer itself retries structured transient failures. A red
+        # upstream Run with no structured public reason is not proof that
+        # another request is safe (e.g. split/close contract failure).
+        return "VALIDATION_FAILED", None, None
+    return ("VALIDATION_FAILED" if any(r.get("conclusion") == "failure" for r in matching)
+            else "DISPATCH_NOT_OBSERVED"), len(matching) + 1, None
+
+
+def reader(repo, workflow, since):
+    from urllib.parse import urlencode
+    result = subprocess.check_output(["gh", "api", "--paginate", "--slurp",
+        f"repos/{repo}/actions/workflows/{workflow}/runs?" + urlencode(
+            {"branch": "main", "per_page": 100, "created": ">=" + since})], text=True, timeout=25)
+    return [r for page in json.loads(result) for r in page["workflow_runs"]]
+
+
+def request(repo, workflow, inputs):
+    args = ["gh", "workflow", "run", workflow, "--repo", repo, "--ref", "main"]
+    for key, value in inputs.items():
+        args += ["-f", f"{key}={value}"]
+    subprocess.run(args, check=True, capture_output=True, timeout=20)
+
+
+def observed_receipt(runs, now, module, target, attempt):
+    workflow = ROUTES[module][0]
+    matches = [r for r in runs if r.get("path", "").split("@", 1)[0] == ".github/workflows/" + workflow
+               and r.get("head_branch") == "main" and r.get("event") == "workflow_dispatch"
+               and r.get("display_title") == f"HS recover {target} {attempt}"
+               and r.get("created_at") and timestamp(r["created_at"]) >= now - dt.timedelta(seconds=5)]
+    return matches[0].get("id") if len(matches) == 1 else None
+
+
+def recover(repo, module, target, now, *, allow, read=reader, send=request):
+    workflow, key, fields = ROUTES[module]
+    # Target-bound lookback exceeds the only eligible retry window, including midnight.
+    date_filter = (now - dt.timedelta(days=2)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    query = lambda: read(repo, workflow, date_filter)
+    try:
+        runs = query()
+        state, attempt, run_id = recovery_policy(runs, now, module, target)
+        out = {"status": state, "run_id": run_id}
+        if attempt is not None and allow:
+            send(repo, workflow, {key: target, "recovery_attempt": str(attempt), **fields})
+            out.update(status="RECOVERY_REQUESTED", attempt=attempt, run_id=None)
+            try:
+                observed = observed_receipt(query(), now, module, target, attempt)
+                if observed:
+                    out.update(status="RUN_STARTED", run_id=observed)
+                else:
+                    out["observation"] = "DISPATCH_NOT_OBSERVED"
+            except (ValueError, KeyError, subprocess.SubprocessError):
+                out["observation"] = "UNVERIFIED"
+        return out
+    except (ValueError, KeyError, subprocess.SubprocessError):
+        return {"status": "UNVERIFIED"}
+
+
+def eligible(target, now, deadline):
+    return deadline <= now <= deadline + dt.timedelta(hours=16)
+
+
+def scheduled_budget(runs, current_id, target, now):
+    """At most two scheduled watchdogs may POST per target, even when no producer appears.
+
+    The already-persisted Actions run envelope is the reservation. A manual
+    run, a workflow_run, or a rerun is never eligible to spend this budget.
+    """
+    start = dt.datetime.combine(dt.date.fromisoformat(target), dt.time(18, 47), TZ)
+    if not start <= now < start + dt.timedelta(hours=16):
+        return False
+    matching = {r["id"]: timestamp(r["created_at"]) for r in runs
+                if type(r.get("id")) is int and r.get("event") == "schedule"
+                and r.get("head_branch") == "main" and r.get("created_at")
+                and r.get("path", "").split("@", 1)[0] == ".github/workflows/completed-market-watchdog.yml"
+                and start <= timestamp(r["created_at"]) <= now}
+    return current_id in sorted(matching, key=lambda i: (matching[i], i))[:CAP]
+
+
+def attestation(root, site, module, target, archive_check=None, verifier=verify):
+    if module == "00631l":
+        try:
+            # The independent public data branch is not a Pages asset.
+            sha = subprocess.check_output(["gh", "api", "repos/wl03049329-blip/-hs-invest/branches/data/00631l-open-close",
+                                           "--jq", ".commit.sha"], text=True, timeout=15).strip()
+            if archive_check is None:
+                archive_check = lambda: subprocess.check_output(
+                    ["node", "scripts/audit_twse_close_capture.cjs", "--00631l-health", target],
+                    text=True, timeout=50)
+            evidence = json.loads(archive_check())
+            second = subprocess.check_output(["gh", "api", "repos/wl03049329-blip/-hs-invest/branches/data/00631l-open-close",
+                                              "--jq", ".commit.sha"], text=True, timeout=15).strip()
+            if (evidence.get("status") == "CURRENT" and evidence.get("date") == target
+                    and len(sha) == 40 and all(ch in "0123456789abcdef" for ch in sha) and sha == second):
+                return {"status": "PUBLISHED_VERIFIED", "data_commit": sha, "destination": "data/00631l-open-close"}
+            return {"status": "UNVERIFIED"}
+        except (ValueError, subprocess.SubprocessError):
+            return {"status": "UNVERIFIED"}
+    scope = {"portfolio-twse": "TWSE", "portfolio-tpex": "TPEx"}.get(module, module)
+    data_path = {"final": "finalized-core-score-snapshots-v1.json", "daily": "data/radar-history/status-v1.json",
+                 "futures": "futures-position.json", "TWSE": "market-quotes.json", "TPEx": "market-quotes.json"}[scope]
+    try:
+        payload = json.loads((Path(root) / data_path).read_text(encoding="utf-8"))
+        if not target_matches(scope, target, {data_path: payload}):
+            existing = (payload.get("data_date") if scope == "futures" else
+                        payload.get("expected_completed_bar") if scope == "daily" else
+                        payload.get("official_close_cache", {}).get("official_source_dates", {}).get(scope)
+                        if scope in {"TWSE", "TPEx"} else
+                        (payload.get("snapshots") or [{}])[-1].get("date"))
+            return {"status": "UNVERIFIED", "observed_date": existing}
+        commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", data_path],
+                                         cwd=root, text=True, timeout=10).strip()
+        ok = verifier(root, site, attempts=1, verify_final=scope == "final", verify_quotes=scope in {"TWSE", "TPEx"},
+                      scope=scope, target=target, data_commit=commit)
+        return {"status": "PUBLISHED_VERIFIED" if ok else "COMMITTED_NOT_PUBLISHED", "data_commit": commit}
+    except (ValueError, KeyError, OSError, subprocess.SubprocessError):
+        return {"status": "UNVERIFIED"}

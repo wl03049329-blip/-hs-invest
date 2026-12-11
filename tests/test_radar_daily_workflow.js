@@ -5,8 +5,8 @@ assert.match(workflow,/--verify-public/);assert.match(workflow,/steps.collect.ou
 assert.match(workflow,/pages: write/);assert.match(workflow,/gh api --method POST "repos\/\$GITHUB_REPOSITORY\/pages\/builds"/);
 const publish=workflow.slice(workflow.indexOf('      - name: Request and await'),workflow.indexOf('      - name: Fail closed'));
 assert.doesNotMatch(publish,/steps\.publish\.outputs\.changed/,'a no-op source run must still repair unpublished data');
-assert.match(publish,/--attempts 1; then[\s\S]*NOOP_PUBLIC_ARCHIVES_ALREADY_VERIFIED[\s\S]*exit 0[\s\S]*gh workflow run hs-stable-pages\.yml/);
-assert.match(publish,/gh run watch "\$found" --interval 5 --exit-status[\s\S]*name: Verify actual Pages build/);
+assert.match(publish,/--attempts 1[\s\S]*--strict-scope daily --target-date "\$HS_DAILY_TARGET"[\s\S]*NOOP_PUBLIC_ARCHIVES_ALREADY_VERIFIED[\s\S]*exit 0[\s\S]*python -m scripts\.wait_for_portfolio_pages/);
+assert.match(publish,/python -m scripts\.wait_for_portfolio_pages[\s\S]*name: Verify actual Pages build[\s\S]*--strict-scope daily/);
 assert.match(workflow,/--revalidate/);assert.match(workflow,/retention-days: 30/);assert.match(workflow,/if: always\(\)/);assert.match(workflow,/git pull --rebase origin main/);
 assert.doesNotMatch(workflow,/force.push|--force|railway|finmind|git add \.|git add -A|git add \*/i);
 const add=workflow.match(/git add -- (.+)/)[1].trim().split(/\s+/);

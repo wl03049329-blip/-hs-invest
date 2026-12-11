@@ -1,4 +1,5 @@
 name: Update delayed market quotes
+run-name: ${{ inputs.recovery_attempt && format('HS recover {0} {1}', inputs.target_date, inputs.recovery_attempt) || 'Update delayed market quotes' }}
 
 on:
   schedule:
@@ -22,12 +23,22 @@ on:
     - cron: "0 8,9,10 * * 1-5"
     - cron: "37 12,14 * * 1-5"
   workflow_dispatch:
+    inputs:
+      target_date:
+        type: string
+      portfolio_market:
+        type: choice
+        options: [both, TWSE, TPEx]
+        default: both
+      recovery_attempt:
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   intraday:
+    if: inputs.target_date == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -55,7 +66,7 @@ jobs:
 
   eod:
     name: Finalize official EOD independently
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.target_date == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -89,7 +100,8 @@ jobs:
           # Candidate from the official calendar, after13:30 (not18:00 raw K).
           # Only complete official OHLC + matching adjusted history can finalize.
           # Midnight/pre-open still request the previous completed session.
-          expected_date="$(python -m scripts.check_completed_market --final-expected-only)"
+          expected_date="$(python -m scripts.check_completed_market --module final)"
+          echo "HS_FINAL_EXPECTED_DATE=$expected_date" >> "$GITHUB_ENV"
           python scripts/fetch_official_eod_market.py \
             --expected-date "$expected_date" \
             --output "${RUNNER_TEMP}/official-eod-market.json"
@@ -129,20 +141,12 @@ jobs:
         run: |
           # A no-op Git commit is not proof that the prior deployment succeeded.
           # Reuse a verified public FINAL, otherwise repair the site publication.
-          if [ "$FINAL_CHANGED" != true ] && python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final --attempts 1; then
+          evidence=(--strict-scope final --target-date "$HS_FINAL_EXPECTED_DATE" --data-commit "$(git log -1 --format=%H -- finalized-core-score-snapshots-v1.json)")
+          if [ "$FINAL_CHANGED" != true ] && python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final --attempts 1 "${evidence[@]}"; then
             exit 0
           fi
-          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hs-stable-pages.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].id // 0')
-          gh workflow run hs-stable-pages.yml --ref main
-          found=''
-          for attempt in $(seq 1 12); do
-            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hs-stable-pages.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].id // 0')
-            if [ "$id" -gt "$previous" ]; then found="$id"; break; fi
-            sleep 5
-          done
-          test -n "$found" || { echo '::error::PAGES_RUN_NOT_CREATED'; exit 1; }
-          gh run watch "$found" --interval 5 --exit-status
-          python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final
+          python -m scripts.wait_for_portfolio_pages
+          python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final "${evidence[@]}"
 
   official_quote_cache:
     name: Refresh official Portfolio quote cache independently
@@ -156,6 +160,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     outputs:
       quote_commit: ${{ steps.quotes.outputs.commit }}
+      target_date: ${{ steps.quotes.outputs.target_date }}
     concurrency:
       # Same files as Railway / intraday publication: one writer at a time.
       group: hs-live-intraday-slot-v4
@@ -182,11 +187,23 @@ jobs:
       - name: Refresh official TWSE and TPEx closing quotes
         id: quotes
         if: steps.window.outputs.allowed == 'true'
+        env:
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+          HS_REQUESTED_MARKET: ${{ inputs.portfolio_market }}
+          HS_RECOVERY_ATTEMPT: ${{ inputs.recovery_attempt }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull --ff-only origin main
-          python scripts/update_market_quotes.py --official-close-only
+          module=portfolio-twse
+          args=()
+          case "$HS_REQUESTED_MARKET" in
+            TWSE) args=(--market TWSE);;
+            TPEx) module=portfolio-tpex; args=(--market TPEx);;
+          esac
+          target="$(python -m scripts.check_completed_market --module "$module" --target-date "$HS_REQUESTED_TARGET")"
+          python scripts/update_market_quotes.py --official-close-only --target-date "$target" "${args[@]}"
+          echo "target_date=$target" >> "$GITHUB_OUTPUT"
           git add -- market-quotes.json market-quotes-meta.json
           if ! git diff --cached --quiet; then
             git commit -m "Update official Portfolio quote cache"
@@ -218,6 +235,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.official_quote_cache.outputs.quote_commit }}
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -226,9 +244,18 @@ jobs:
         # unrelated Core history success to publish verified official prices.
         # Publication waits hold NO LIVE writer lock. A no-op collection still
         # repairs a previous failed upload; only exact public quotes count.
+        env:
+          HS_QUOTE_TARGET: ${{ needs.official_quote_cache.outputs.target_date }}
+          HS_REQUESTED_MARKET: ${{ inputs.portfolio_market }}
         run: |
-          if python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-quotes --attempts 1; then
-            exit 0
+          if ! python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-quotes --attempts 1; then
+            python -m scripts.wait_for_portfolio_pages
           fi
-          python -m scripts.wait_for_portfolio_pages
-          python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-quotes
+          markets=(TWSE TPEx)
+          case "$HS_REQUESTED_MARKET" in TWSE|TPEx) markets=("$HS_REQUESTED_MARKET");; esac
+          failed=0
+          for market in "${markets[@]}"; do
+            python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-quotes \
+              --strict-scope "$market" --target-date "$HS_QUOTE_TARGET" --data-commit "$(git rev-parse HEAD)" || failed=1
+          done
+          exit "$failed"
