@@ -92,6 +92,16 @@ test("successful second capture does not accept revision",async t=>{
   assert.deepEqual(R.inspect(coverage,store.events()).keys,[date+":SOURCE_REVISION_OR_INCOMPLETE","2026-12-11:MISSING_ORIGINAL"]);
 });
 
+test("first clean receipt does not hide a later second-slot upload failure",async t=>{
+  const {store}=setup(t);
+  await runAt(store);
+  const second={signed:s(date,"20:20"),now:()=>new Date(instant(date,"20:23:00"))};
+  await assert.rejects(runAt(store,{...second,publish:async()=>{throw Error("upload failed");}}));
+  assert(R.inspect(coverage,store.events()).keys.includes(date+":ARTIFACT_UNAVAILABLE"));
+  await runAt(store,second);
+  assert(!R.inspect(coverage,store.events()).keys.includes(date+":ARTIFACT_UNAVAILABLE"));
+});
+
 test("artifact paging, expiry and a forged same-name artifact cannot grant health",async t=>{
   const {store}=setup(t);
   await runAt(store);

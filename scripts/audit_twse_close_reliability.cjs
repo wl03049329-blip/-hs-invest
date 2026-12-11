@@ -199,13 +199,20 @@ function inspect(coverage,events,priorKeys=[]){
     const history=events.filter(e=>e.date===date);
     const original=history.some(e=>e.kind==="ORIGINAL_VERIFIED");
     const repaired=history.some(e=>e.kind==="HISTORICAL_RECONCILIATION"&&e.result==="MATCH");
-    const reasons=[...new Set(history.filter(e=>e.kind==="ATTEMPT").map(e=>e.status))].sort();
+    const attempts=history.filter(e=>e.kind==="ATTEMPT");
+    const reasons=[...new Set(attempts.map(e=>e.status))].sort();
+    const openReasons=attempts.filter(e=>e.status==="SOURCE_REVISION_OR_INCOMPLETE"||
+      !history.some(a=>a.kind==="ORIGINAL_VERIFIED"&&a.slot===e.slot&&a.at>=e.at))
+      .map(e=>e.status);
+    // A successful alternate slot covers daily attendance. It must not
+    // silently resolve a same-day second-slot upload or source discrepancy.
+    const unresolved=original?[...new Set(openReasons.filter(k=>k!=="OUT_OF_WINDOW"))]:
+      repaired?[...new Set(openReasons.filter(k=>["ARTIFACT_UNAVAILABLE","SOURCE_REVISION_OR_INCOMPLETE"].includes(k)))]:
+      [...new Set(["MISSING_ORIGINAL",...openReasons])];
     return {date,status:original?"ORIGINAL_VERIFIED":repaired?"RECONCILED":"MISSING_ORIGINAL",
-      original_receipt_present:original,reasons};
+      original_receipt_present:original,reasons,unresolved:unresolved.sort()};
   });
-  const keys=results.flatMap(r=>
-    (!r.original_receipt_present&&r.status!=="RECONCILED"?["MISSING_ORIGINAL",...r.reasons]:
-      r.reasons.filter(k=>k==="SOURCE_REVISION_OR_INCOMPLETE")).map(reason=>r.date+":"+reason)).sort();
+  const keys=results.flatMap(r=>r.unresolved.map(reason=>r.date+":"+reason)).sort();
   const omitted=events.some(e=>dateOK(e.date)&&e.date<coverage.from&&e.kind==="ATTEMPT"&&
     !events.some(a=>a.date===e.date&&(a.kind==="ORIGINAL_VERIFIED"||a.kind==="HISTORICAL_RECONCILIATION"&&a.result==="MATCH")));
   ok(!omitted&&priorKeys.every(k=>typeof k==="string"&&k.slice(0,10)>=coverage.from&&k.slice(0,10)<=coverage.to),"COVERAGE_UNKNOWN");
