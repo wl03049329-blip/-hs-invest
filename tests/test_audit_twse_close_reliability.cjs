@@ -4,28 +4,38 @@ const R=require("../scripts/audit_twse_close_reliability.cjs");
 const old=require("../scripts/audit_twse_close_watchdog.cjs");
 const {captureWindow}=require("../scripts/audit_twse_close_capture.cjs");
 const history=require("../scripts/audit_twse_close_reconcile_candidate.cjs");
-const keys=["0050","00757","00830","00935"], H=R.sha("fixed-calendar-fixture"), key="unit-test-key-not-used-outside-fixtures";
-const audience="hs/candidate", repo="hs/candidate", date="2026-12-10";
+const {generateKeyPairSync}=require("node:crypto"), {execFileSync}=require("node:child_process");
+const keys=["0050","00757","00830","00935"], H=R.sha("fixed-calendar-fixture");
+const {privateKey,publicKey}=generateKeyPairSync("ed25519");
+const repo="hs/candidate", date="2026-12-10", scope={repository:repo,ref:"refs/heads/candidate",
+  workflow:".github/workflows/candidate.yml",environment:"twse-candidate"};
+const keyring=new Map([["k1",{publicKey,from:"2026-01-01T00:00:00Z",to:"2027-12-31T00:00:00Z",revoked:false}]]);
 const cal=(days,from=days[0][0],to=days.at(-1)[0])=>R.calendar(days.map(([date,status])=>({date,status,
   evidence_url:"https://www.twse.com.tw/fixture",evidence_sha256:H})),from,to);
 const coverage=cal([[date,"OPEN"],["2026-12-11","OPEN"]]);
-const s=(d=date,slot="18:20",c=coverage)=>R.sign({date:d,slot,audience,calendar_sha256:c.evidence_sha256},key);
-const auth={key,audience,coverage};
+const s=(d=date,slot="18:20",c=coverage)=>R.sign({date:d,slot,...scope,key_id:"k1",calendar_sha256:c.evidence_sha256},privateKey);
+const auth={keyring,scope,coverage};
 const vr=(i,now)=>R.authorize(i,{...auth,now:new Date(now)});
 const instant=(d,t)=>d+"T"+t+"+08:00";
-const run={id:"445",attempt:1,repository:repo,ref:"refs/heads/candidate",workflow:"candidate.yml",head_sha:"a".repeat(40),started_at:"2026-12-10T10:20:03Z"};
+const expected={...scope,head_sha:"a".repeat(40)};
+const requested={id:"445",attempt:1};
+const run={...requested,...expected,started_at:"2026-12-10T10:20:03Z"};
 const market=(rdate="1151210",close="12")=>new Response(JSON.stringify(keys.map(Code=>({Code,Date:rdate,OpeningPrice:"11",
   HighestPrice:"13",LowestPrice:"10",ClosingPrice:close,TradeVolume:"12345"}))));
 function setup(t){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"hs-twse-contract-"));
   t.after(()=>fs.rmSync(dir,{recursive:true}));
-  const store=R.journal(dir);
+  const store=R.journal(dir,{initialize:true});
   return {dir,store};
 }
-const publish=async (bytes,intent,r)=>({bytes,metadata:{id:9,run_id:r.id,expired:false,
-  created_at:"2026-12-10T12:30:30Z",name:"twse-close-v2-"+date+"-"+intent.slot.replace(":","-")}});
-const runAt=(store,options={})=>R.runCapture({signed:s(),auth,store,run,publish,
-  now:()=>new Date(instant(date,"18:21:00")),get:async()=>market(),...options});
+const artifact=(bytes,intent,r)=>({bytes,metadata:{id:"9",run_id:r.id,attempt:r.attempt,repository:r.repository,head_sha:r.head_sha,
+  expired:false,created_at:"2026-12-10T12:30:30Z",name:R.artifactName(intent,r)}});
+const runAt=(store,options={})=>{
+  let uploaded;
+  return R.runCapture({signed:s(),auth,store,expected,requested,getRun:async()=>run,
+    publish:async (...args)=>{uploaded=artifact(...args);return "9";},getArtifact:async()=>uploaded,
+    now:()=>new Date(instant(date,"18:21:00")),get:async()=>market(),...options});
+};
 
 test("signed date meets exact Taipei boundary; delayed, forged, replay and wrong calendar rejected",()=>{
   assert.equal(vr(s(),instant(date,"18:20:00")).date,date);
@@ -42,7 +52,7 @@ test("two recorded 12/10 delayed slots and 11/17 first miss never retarget",()=>
     ["2026-11-17","18:20","2026-11-17T19:11:59Z",cal([["2026-11-17","OPEN"]])]]){
     const now=new Date(Date.parse(created)+9000);
     assert.throws(()=>captureWindow(now,slot,created),/CAPTURE_WINDOW_MISSED/);
-    assert.throws(()=>R.authorize(s(d,slot,c),{key,audience,coverage:c,now}),/OUT_OF_WINDOW/);
+    assert.throws(()=>R.authorize(s(d,slot,c),{...auth,coverage:c,now}),/OUT_OF_WINDOW/);
   }
   // A deferred run created within the next day's slot looked new under V1.
   const t=new Date("2026-12-11T10:22:00Z");
@@ -106,14 +116,14 @@ test("artifact paging, expiry and a forged same-name artifact cannot grant healt
   const {store}=setup(t);
   await runAt(store);
   const a=store.events()[0].artifact.value, int=R.authorize(s(),{...auth,now:new Date(instant(date,"18:21:00"))});
-  const {metadata}=await publish(JSON.stringify(a),int,run);
+  const {metadata}=artifact(JSON.stringify(a),int,run);
   const pages=await R.listArtifacts(async cursor=>cursor===null?{artifacts:[{expired:true}],next:"page2"}:{artifacts:[metadata],next:null});
   assert.equal(pages.length,2);
   await assert.rejects(R.listArtifacts(async()=>({artifacts:[],next:"again"})),/INCOMPLETE/);
   assert.deepEqual(old.missingReceipts([date],["twse-close-main-"+date+"-ok-18-20"],"twse-close-main-"),[]);
-  assert.throws(()=>R.validateArtifact(metadata,run,JSON.stringify({...a,source_date:"2026-12-09"}),int,run),/CONTENT/);
-  assert.throws(()=>R.validateArtifact({...metadata,run_id:"999"},run,JSON.stringify(a),int,run),/UNAVAILABLE/);
-  assert.throws(()=>R.validateArtifact({...metadata,expired:true},run,JSON.stringify(a),int,run),/UNAVAILABLE/);
+  assert.throws(()=>R.validateArtifact(metadata,run,JSON.stringify({...a,source_date:"2026-12-09"}),int,expected),/CONTENT/);
+  assert.throws(()=>R.validateArtifact({...metadata,run_id:"999"},run,JSON.stringify(a),int,expected),/UNAVAILABLE/);
+  assert.throws(()=>R.validateArtifact({...metadata,expired:true},run,JSON.stringify(a),int,expected),/UNAVAILABLE/);
   assert.equal(R.inspect(coverage,store.events()).results[0].original_receipt_present,true);
 });
 
@@ -157,8 +167,10 @@ test("incident dedupe is persisted across processes; a changed cause notifies on
 test("candidate historical CLI fetches both months and rejects a hidden weekday hole",async()=>{
   const start="2026-11-30",end="2026-12-01";
   const root=path.resolve(__dirname,"..");
-  const sources=Object.fromEntries(keys.map(k=>[k,require("../data/radar-history/twse/"+k+".json")]));
-  const opts={start,end,root,repoCommit:"a".repeat(40),clock:()=>new Date("2026-12-02T10:00:00Z"),pause:async()=>{}};
+  const repoCommit=execFileSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}).trim();
+  const {archives}=history.pinnedInputs(root,repoCommit);
+  const sources=Object.fromEntries(keys.map(k=>[k,archives[k].a]));
+  const opts={start,end,root,repoCommit,clock:()=>new Date("2026-12-02T10:00:00Z"),pause:async()=>{}};
   const api=missing=>async raw=>{
     const u=new URL(raw), d=u.searchParams.get("date"); let r;
     if(u.pathname.includes("holidaySchedule"))r={stat:"ok",date:d,title:"115 年市場開休市日期",

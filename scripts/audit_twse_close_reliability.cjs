@@ -1,7 +1,7 @@
 "use strict";
 // Candidate only. No production dispatch, Issue writes, Pages, or financial writes.
 const fs=require("node:fs"), path=require("node:path");
-const {createHash,createHmac,timingSafeEqual,randomUUID}=require("node:crypto");
+const {createHash,createPrivateKey,createPublicKey,sign:signBytes,verify:verifyBytes,randomUUID}=require("node:crypto");
 const {capture,receiptIncidents}=require("./audit_twse_close_capture.cjs");
 const {URL}=require("./c4_openapi_close_candidate.cjs");
 const SYMBOLS=Object.freeze(["0050","00757","00830","00935"]);
@@ -39,16 +39,31 @@ function calendar(records,from,to){
 }
 function body(i){
   const [start,end]=windowFor(i.date,i.slot);
-  ok(HASH.test(i.calendar_sha256)&&typeof i.audience==="string"&&i.audience.length>0&&i.audience.length<=150,"INTENT_INVALID");
-  return {schema:"HS_TWSE_CAPTURE_INTENT_V1",date:i.date,slot:i.slot,audience:i.audience,
+  ok(HASH.test(i.calendar_sha256)&&/^[\w.-]{1,64}\/[\w.-]{1,100}$/.test(i.repository??"")&&
+    /^refs\/heads\/[\w./-]+$/.test(i.ref??"")&&/^\.github\/workflows\/[\w.-]+\.ya?ml$/.test(i.workflow??"")&&
+    /^[\w-]{1,64}$/.test(i.environment??"")&&/^[\w-]{1,48}$/.test(i.key_id??""),"INTENT_INVALID");
+  return {schema:"HS_TWSE_CAPTURE_INTENT_V2",date:i.date,slot:i.slot,repository:i.repository,
+    ref:i.ref,workflow:i.workflow,environment:i.environment,key_id:i.key_id,
     calendar_sha256:i.calendar_sha256,not_before:iso(start),expires_at:iso(end)};
 }
-const mac=(b,key)=>{ok(typeof key==="string"&&Buffer.byteLength(key)>=32,"INTENT_KEY_UNAVAILABLE");return createHmac("sha256",key).update(JSON.stringify(b)).digest("hex");};
-function sign(i,key){const b=body(i);return {...b,signature:mac(b,key)};}
-function authorize(i,{key,audience,coverage,now}){
+function sign(i,key){
+  const b=body(i), k=key?.type==="private"?key:createPrivateKey(key);
+  ok(k.asymmetricKeyType==="ed25519","INTENT_KEY_INVALID");
+  return {...b,signature:signBytes(null,Buffer.from(JSON.stringify(b)),k).toString("hex")};
+}
+const scopeFields=["repository","ref","workflow","environment"];
+function authorize(i,{keyring,scope,coverage,now}){
   const b=body(i);
-  ok(i.schema===b.schema&&i.not_before===b.not_before&&i.expires_at===b.expires_at&&HASH.test(i.signature)&&
-    timingSafeEqual(Buffer.from(i.signature,"hex"),Buffer.from(mac(b,key),"hex"))&&audience===b.audience,"INTENT_UNTRUSTED");
+  ok(i.schema===b.schema&&i.not_before===b.not_before&&i.expires_at===b.expires_at&&
+    /^[a-f0-9]{128}$/.test(i.signature??"")&&scopeFields.every(f=>scope?.[f]===b[f]),"INTENT_UNTRUSTED");
+  const entry=keyring instanceof Map&&keyring.get(b.key_id);
+  ok(entry?.revoked===false&&ms(entry.from)<=ms(b.not_before)&&ms(b.expires_at)<=ms(entry.to)&&
+    +now>=ms(entry.from)&&+now<ms(entry.to),"INTENT_KEY_UNAVAILABLE_OR_REVOKED");
+  // Never accept a private verifier key (including PEM passed as text).
+  const material=entry.publicKey;
+  ok(material?.type==="public"||typeof material==="string"&&material.trim().startsWith("-----BEGIN PUBLIC KEY-----"),"INTENT_PUBLIC_KEY_REQUIRED");
+  const k=material.type==="public"?material:createPublicKey(material);
+  ok(k.asymmetricKeyType==="ed25519"&&verifyBytes(null,Buffer.from(JSON.stringify(b)),k,Buffer.from(i.signature,"hex")),"INTENT_UNTRUSTED");
   ok(coverage?.evidence_sha256===b.calendar_sha256&&Array.isArray(coverage.sessions),"COVERAGE_UNKNOWN");
   ok(coverage.sessions.includes(b.date),"NON_TRADING_DAY");
   ok(within(b.date,b.slot,now),"OUT_OF_WINDOW");
@@ -71,7 +86,7 @@ function original(r,intent,run){
   const observed=ms(r.collectedAt);
   ok(within(intent.date,intent.slot,observed)&&ms(run.started_at)<=observed&&
     typeof run.id==="string"&&/^\d+$/.test(run.id)&&Number.isSafeInteger(run.attempt)&&run.attempt>=1&&
-    typeof run.repository==="string"&&typeof run.ref==="string"&&typeof run.workflow==="string"&&
+    scopeFields.every(f=>typeof run[f]==="string")&&
     /^[0-9a-f]{40}$/.test(run.head_sha),"RECEIPT_TIME_OR_RUN_INVALID");
   ok(Object.keys(r.symbols??{}).length===SYMBOLS.length&&SYMBOLS.every(s=>{
     const v=r.symbols[s];
@@ -82,17 +97,24 @@ function original(r,intent,run){
   return {schema:"HS_TWSE_ORIGINAL_RECEIPT_V2",target_date:intent.date,slot:intent.slot,
     source_date:r.date,calendar_sha256:intent.calendar_sha256,
     intent_sha256:sha(JSON.stringify(intent)),run:{id:run.id,attempt:run.attempt,repository:run.repository,
-      ref:run.ref,workflow:run.workflow,head_sha:run.head_sha,started_at:run.started_at},receipt:r};
+      ref:run.ref,workflow:run.workflow,environment:run.environment,head_sha:run.head_sha,started_at:run.started_at},receipt:r};
+}
+const artifactName=(intent,run)=>"twse-close-v2-"+intent.date+"-"+intent.slot.replace(":","-")+"-r"+run.id+"-a"+run.attempt;
+function checkRun(run,expected,requested){
+  ok(run&&expected&&requested&&expected!==run&&scopeFields.every(f=>typeof expected[f]==="string"&&run[f]===expected[f])&&
+    /^[0-9a-f]{40}$/.test(expected.head_sha??"")&&run.head_sha===expected.head_sha&&
+    /^\d+$/.test(requested.id??"")&&Number.isSafeInteger(requested.attempt)&&requested.attempt>=1&&
+    run.id===requested.id&&run.attempt===requested.attempt,"RUN_IDENTITY_UNTRUSTED");
+  return run;
 }
 function validateArtifact(artifact,run,bytes,intent,expected){
-  // run and artifact metadata must be resolved by the caller using the GitHub
-  // API, never supplied by the artifact itself. Intent is from the trusted plan.
-  ok(!artifact.expired&&/^\d+$/.test(String(artifact.id))&&String(artifact.run_id)===run.id&&
-    artifact.name==="twse-close-v2-"+intent.date+"-"+intent.slot.replace(":","-")&&
-    run.repository===expected.repository&&run.ref===expected.ref&&run.workflow===expected.workflow,
+  checkRun(run,expected,{id:run.id,attempt:run.attempt});
+  ok(artifact.expired===false&&/^\d+$/.test(String(artifact.id))&&artifact.run_id===run.id&&
+    artifact.attempt===run.attempt&&artifact.head_sha===run.head_sha&&artifact.repository===run.repository&&
+    artifact.name===artifactName(intent,run),
     "ARTIFACT_UNAVAILABLE");
   const a=JSON.parse(bytes);
-  ok(ms(a.receipt?.collectedAt)<=ms(artifact.created_at)&&
+  ok(ms(run.started_at)<=ms(artifact.created_at)&&ms(a.receipt?.collectedAt)<=ms(artifact.created_at)&&
     (!run.completed_at||ms(artifact.created_at)<=ms(run.completed_at)),"ARTIFACT_TIME_INVALID");
   ok(JSON.stringify(a)===JSON.stringify(original(a.receipt,intent,run)),"ARTIFACT_CONTENT_INVALID");
   return {sha256:sha(bytes),artifact_id:String(artifact.id),value:a};
@@ -113,9 +135,24 @@ async function listArtifacts(nextPage){
 // Append-only fixture/staging journal on a real durable volume. No raw quotes
 // or secrets. A per-record reservation and atomic rename commit complete bytes.
 // The directory must be private, backed up and shared by all candidate runners.
-function journal(dir){
-  fs.mkdirSync(dir,{recursive:true});
+function journal(dir,{initialize=false,identity="twse-candidate",expectedSnapshot}={}){
+  const marker=path.join(dir,"journal-identity");
+  if(initialize){
+    ok(fs.statSync(dir).isDirectory()&&!fs.readdirSync(dir).length,"JOURNAL_INIT_REQUIRES_EMPTY_VOLUME");
+    const f=fs.openSync(marker,"wx",0o600);
+    try{fs.writeFileSync(f,identity);fs.fsyncSync(f);}finally{fs.closeSync(f);}
+  }
+  function checkMount(){
+    ok(fs.existsSync(marker)&&fs.readFileSync(marker,"utf8")===identity,"JOURNAL_VOLUME_UNVERIFIED");
+    if(expectedSnapshot){
+      ok(expectedSnapshot.identity===identity&&Array.isArray(expectedSnapshot.entries)&&
+        expectedSnapshot.entries.every(id=>HASH.test(id)&&fs.existsSync(path.join(dir,id+".json"))&&
+          sha(fs.readFileSync(path.join(dir,id+".json")))===id),"JOURNAL_BACKUP_ANCHOR_MISMATCH");
+    }
+  }
+  checkMount();
   function append(event){
+    checkMount();
     const text=JSON.stringify(event), id=sha(text), file=path.join(dir,id+".json"),
       tmp=path.join(dir,".tmp-"+randomUUID()), lock=path.join(dir,id+".write");
     if(fs.existsSync(file)){ok(fs.readFileSync(file,"utf8")===text,"JOURNAL_INTEGRITY");return id;}
@@ -129,31 +166,45 @@ function journal(dir){
     return id;
   }
   function events(){
-    return fs.readdirSync(dir).filter(n=>/^[0-9a-f]{64}\.json$/.test(n)).map(n=>{
+    checkMount();
+    const names=fs.readdirSync(dir);
+    ok(!names.some(n=>n.startsWith(".tmp-")||n.endsWith(".write")),"JOURNAL_INCOMPLETE_WRITE");
+    return names.filter(n=>/^[0-9a-f]{64}\.json$/.test(n)).map(n=>{
       const f=fs.readFileSync(path.join(dir,n),"utf8");ok(sha(f)===n.slice(0,64),"JOURNAL_INTEGRITY");return JSON.parse(f);
     });
   }
   async function exclusive(date,slot,fn){
     windowFor(date,slot);
-    // Use a day lock so revision checks cannot race across slot boundaries.
-    const lock=path.join(dir,date+".lock");
+    checkMount();
+    // Watchdog checkpoints and capture updates share a lock across dates.
+    const lock=path.join(dir,"authority.lock");
     try{fs.mkdirSync(lock);}catch(e){if(e.code==="EEXIST")return {status:"IN_FLIGHT"};throw e;}
     try{return await fn();}finally{fs.rmdirSync(lock);}
   }
-  return {append,events,exclusive};
+  async function snapshot(){
+    return exclusive("2000-01-01","18:20",()=>{
+      const entries=events().map(e=>sha(JSON.stringify(e))).sort();
+      return {schema:"HS_TWSE_JOURNAL_SNAPSHOT_V1",identity,entries};
+    });
+  }
+  return {append,events,exclusive,snapshot};
 }
 function failure(e){
   if(e.message==="OPENAPI_SESSION_DATE_MISMATCH")return "SOURCE_DATE_MISMATCH";
   if(e.name==="TimeoutError"||e instanceof TypeError||/^OPENAPI_HTTP_/.test(e.message))return "SOURCE_NOT_READY";
   return e.message;
 }
-async function runCapture({signed,auth,store,run,publish,now=()=>new Date(),get,pause}){
+async function runCapture({signed,auth,store,expected,requested,getRun,getArtifact,publish,now=()=>new Date(),get,pause}){
+  // expected and the trusted API loaders are constructed by the host, never
+  // taken from dispatch inputs. The uploader may return only an artifact ID.
+  const run=checkRun(await getRun(requested),expected,requested);
+  ok(scopeFields.every(f=>auth.scope?.[f]===expected[f]),"RUN_INTENT_SCOPE_MISMATCH");
   const validate=()=>authorize(signed,{...auth,now:now()});
   let intent;
   try{intent=validate();}catch(e){
     // Invalid/unsigned identity must never pollute a legitimate date's journal.
     if(e.message==="OUT_OF_WINDOW"){
-      store.append({kind:"ATTEMPT",date:signed.date,slot:signed.slot,run:run.id,status:"OUT_OF_WINDOW",at:iso(now())});
+      await store.exclusive(signed.date,signed.slot,()=>store.append({kind:"ATTEMPT",date:signed.date,slot:signed.slot,run:run.id,status:"OUT_OF_WINDOW",at:iso(now())}));
     }
     throw e;
   }
@@ -170,9 +221,11 @@ async function runCapture({signed,auth,store,run,publish,now=()=>new Date(),get,
       try{validate();}catch(e){status=e.message;throw e;}
       if(receiptIncidents(r).length){status="SOURCE_REVISION_OR_INCOMPLETE";throw Error(status);}
       const bytes=JSON.stringify(original(r,intent,run));
-      const a=await publish(bytes,intent,run);
-      // Verify the returned read-back bytes, not merely the upload result.
-      const verified=validateArtifact(a.metadata,run,a.bytes,intent,run);
+      const id=await publish(bytes,intent,run);
+      ok(typeof id==="string"&&/^\d+$/.test(id),"ARTIFACT_ID_INVALID");
+      const a=await getArtifact(id,run);
+      ok(String(a.metadata.id)===id,"ARTIFACT_ID_MISMATCH");
+      const verified=validateArtifact(a.metadata,run,a.bytes,intent,expected);
       ok(verified.sha256===sha(bytes),"ARTIFACT_CONTENT_INVALID");
       store.append({kind:"ORIGINAL_VERIFIED",date:intent.date,slot:intent.slot,at:iso(now()),artifact:verified});
       return {status:"ORIGINAL_VERIFIED",artifact_id:verified.artifact_id};
@@ -195,10 +248,26 @@ function reconcile({date,at,coverage,sources,comparisons}){
     sources,fields,comparisons,result,original_receipt_status:"MISSING_ORIGINAL",can_satisfy_original:false};
 }
 function inspect(coverage,events,priorKeys=[]){
+  const belongs=e=>e.date>=coverage.from&&e.date<=coverage.to&&coverage.sessions.includes(e.date);
+  ok(events.filter(e=>["ORIGINAL_VERIFIED","HISTORICAL_RECONCILIATION","ATTEMPT"].includes(e.kind)&&e.status!=="OUT_OF_WINDOW")
+    .every(belongs),"COVERAGE_UNKNOWN_JOURNAL_DATE");
   const results=coverage.sessions.map(date=>{
     const history=events.filter(e=>e.date===date);
-    const original=history.some(e=>e.kind==="ORIGINAL_VERIFIED");
-    const repaired=history.some(e=>e.kind==="HISTORICAL_RECONCILIATION"&&e.result==="MATCH");
+    const original=history.some(e=>{
+      if(e.kind!=="ORIGINAL_VERIFIED")return false;
+      const a=e.artifact;
+      ok(a?.value?.schema==="HS_TWSE_ORIGINAL_RECEIPT_V2"&&a.value.target_date===date&&a.value.slot===e.slot&&
+        a.sha256===sha(JSON.stringify(a.value))&&/^\d+$/.test(a.artifact_id),"JOURNAL_ATTESTATION_UNVERIFIED");
+      return true;
+    });
+    const historical=history.filter(e=>e.kind==="HISTORICAL_RECONCILIATION").map(e=>{
+      const validated=reconcile({...e,coverage});
+      ok(e.schema===validated.schema&&e.result===validated.result&&e.can_satisfy_original===false,"HISTORICAL_RECORD_UNVERIFIED");
+      return {at:ms(e.at),result:e.result,digest:sha(JSON.stringify(e))};
+    }).sort((a,b)=>a.at-b.at);
+    const latest=historical.at(-1);
+    ok(!latest||historical.every(e=>e.at!==latest.at||e.digest===latest.digest),"HISTORICAL_RECORD_CONFLICT");
+    const repaired=latest?.result==="MATCH";
     const attempts=history.filter(e=>e.kind==="ATTEMPT");
     const reasons=[...new Set(attempts.map(e=>e.status))].sort();
     const openReasons=attempts.filter(e=>e.status==="SOURCE_REVISION_OR_INCOMPLETE"||
@@ -209,27 +278,32 @@ function inspect(coverage,events,priorKeys=[]){
     const unresolved=original?[...new Set(openReasons.filter(k=>k!=="OUT_OF_WINDOW"))]:
       repaired?[...new Set(openReasons.filter(k=>["ARTIFACT_UNAVAILABLE","SOURCE_REVISION_OR_INCOMPLETE"].includes(k)))]:
       [...new Set(["MISSING_ORIGINAL",...openReasons])];
+    if(latest?.result==="MISMATCH")unresolved.push("HISTORICAL_MISMATCH");
     return {date,status:original?"ORIGINAL_VERIFIED":repaired?"RECONCILED":"MISSING_ORIGINAL",
-      original_receipt_present:original,reasons,unresolved:unresolved.sort()};
+      original_receipt_present:original,historical_result:latest?.result??"NOT_VERIFIED",
+      original_permanently_missing:!original&&repaired,reasons,unresolved:unresolved.sort()};
   });
   const keys=results.flatMap(r=>r.unresolved.map(reason=>r.date+":"+reason)).sort();
   const omitted=events.some(e=>dateOK(e.date)&&e.date<coverage.from&&e.kind==="ATTEMPT"&&
     !events.some(a=>a.date===e.date&&(a.kind==="ORIGINAL_VERIFIED"||a.kind==="HISTORICAL_RECONCILIATION"&&a.result==="MATCH")));
   ok(!omitted&&priorKeys.every(k=>typeof k==="string"&&k.slice(0,10)>=coverage.from&&k.slice(0,10)<=coverage.to),"COVERAGE_UNKNOWN");
   return {results,keys,newKeys:keys.filter(k=>!priorKeys.includes(k)),resolvedKeys:priorKeys.filter(k=>!keys.includes(k)),
-    canCloseIncident:keys.length===0};
+    canCloseDataAnomaly:keys.length===0,canCloseIncident:keys.length===0&&results.every(r=>r.original_receipt_present)};
 }
 async function evaluate(store,coverage,at){
   ms(at);
   return store.exclusive(coverage.to,"18:20",async()=>{
     const events=store.events();
-    const checkpoints=events.filter(e=>e.kind==="INCIDENT_CHECKPOINT").sort((a,b)=>a.at.localeCompare(b.at));
+    const checkpoints=events.filter(e=>e.kind==="INCIDENT_CHECKPOINT").sort((a,b)=>ms(a.at)-ms(b.at));
     const previous=checkpoints.at(-1);
-    ok(!previous||at>previous.at,"CHECKPOINT_TIME_INVALID");
+    ok(!previous||ms(at)>ms(previous.at),"CHECKPOINT_TIME_INVALID");
+    ok(!previous||coverage.from<=previous.from&&coverage.to>=previous.to&&
+      previous.sessions?.every(d=>coverage.sessions.includes(d)),"COVERAGE_UNKNOWN_CHECKPOINT_SHRANK");
     const report=inspect(coverage,events,previous?.keys??[]);
-    if(!previous||report.newKeys.length||report.resolvedKeys.length)
-      store.append({kind:"INCIDENT_CHECKPOINT",at,from:coverage.from,to:coverage.to,keys:report.keys});
+    if(!previous||report.newKeys.length||report.resolvedKeys.length||coverage.from!==previous.from||coverage.to!==previous.to||
+      JSON.stringify(coverage.sessions)!==JSON.stringify(previous.sessions))
+      store.append({kind:"INCIDENT_CHECKPOINT",at,from:coverage.from,to:coverage.to,sessions:coverage.sessions,keys:report.keys});
     return report;
   });
 }
-module.exports={calendar,sign,authorize,backupIntent,original,validateArtifact,listArtifacts,journal,runCapture,reconcile,inspect,evaluate,sha};
+module.exports={calendar,sign,authorize,backupIntent,original,validateArtifact,artifactName,checkRun,listArtifacts,journal,runCapture,reconcile,inspect,evaluate,sha};

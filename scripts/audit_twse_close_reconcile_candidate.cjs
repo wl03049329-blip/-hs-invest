@@ -1,7 +1,7 @@
 "use strict";
 // Read-only research CLI. Writes only a derived report to stdout. Never
 // materializes/archive-publishes an HTTP response or a clean receipt.
-const fs=require("node:fs"), path=require("node:path"), assert=require("node:assert/strict");
+const path=require("node:path"), assert=require("node:assert/strict"), {execFileSync}=require("node:child_process");
 const {calendar,reconcile,sha}=require("./audit_twse_close_reliability.cjs");
 const BASE="https://www.twse.com.tw/exchangeReport/";
 const SYMBOLS=["0050","00757","00830","00935"];
@@ -46,19 +46,22 @@ async function downloaded(url,get){
   const bytes=Buffer.from(await response.arrayBuffer());
   return {p:JSON.parse(bytes),sha256:sha(bytes),url};
 }
+function pinnedInputs(root,repoCommit){
+  assert(/^[a-f0-9]{40}$/.test(repoCommit),"PIN_REQUIRED");
+  try {
+    const python=process.env.HS_TWSE_AUDIT_PYTHON??(process.platform==="win32"?"python":"python3");
+    const data=JSON.parse(execFileSync(python,[path.join(__dirname,"audit_twse_close_pinned_inputs.py"),root,repoCommit],
+      {encoding:"utf8",maxBuffer:20e6,stdio:["ignore","pipe","pipe"]}));
+    assert.equal(data.commit,repoCommit);
+    return data;
+  }catch(e){throw Error("PIN_INPUT_REJECTED:"+String(e.stderr??e.message).trim().slice(0,350));}
+}
 async function research({start,end,root,repoCommit,get=fetch,clock=()=>new Date(),pause=ms=>new Promise(r=>setTimeout(r,ms))}){
   assert(/^[a-f0-9]{40}$/.test(repoCommit),"PIN_REQUIRED");
   assert(start<=end&&/^\d{4}-\d{2}-\d{2}$/.test(start)&&/^\d{4}-\d{2}-\d{2}$/.test(end)&&
     Date.parse(end+"T18:00:00+08:00")<=+clock(),"COMPLETED_BOUND_REQUIRED");
   assert(Date.parse(end)-Date.parse(start)<=93*86400000,"RESEARCH_RANGE_LIMIT");
-  const read=f=>JSON.parse(fs.readFileSync(path.join(root,f),"utf8"));
-  const status=read("data/radar-history/status-v1.json");
-  const archives=Object.fromEntries(SYMBOLS.map(s=>{
-    const f="data/radar-history/twse/"+s+".json",a=read(f);
-    assert(a.verified===true&&a.symbol===s&&a.price_type==="RAW_UNADJUSTED"&&a.volume_unit==="SHARES"&&
-      a.content_sha256===status.symbols[s].archive_sha256,"HS_ARCHIVE_CONTRACT");
-    return [s,{f,a}];
-  }));
+  const {archives,status_evidence}=pinnedInputs(root,repoCommit);
   const coverageRecords=[], sources=[], years=new Map();
   for(let month=start.slice(0,7);month<=end.slice(0,7);){
     const year=month.slice(0,4);
@@ -105,6 +108,7 @@ async function research({start,end,root,repoCommit,get=fetch,clock=()=>new Date(
     await pause(400);
   }
   return {schema:"HS_TWSE_RECONCILIATION_CANDIDATE_REPORT_V1",repoCommit,coverage,calendarSources:sources,records,unresolved,
+    pinned_inputs:{status:status_evidence,archives:Object.fromEntries(SYMBOLS.map(s=>[s,archives[s].evidence]))},
     original_receipt_created:false,published:false};
 }
 if(require.main===module){
@@ -112,4 +116,4 @@ if(require.main===module){
   research({start,end,repoCommit,root:path.resolve(__dirname,"..")})
     .then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});
 }
-module.exports={marketMonth,holidays,dailyClose,research};
+module.exports={marketMonth,holidays,dailyClose,pinnedInputs,research};
