@@ -42,6 +42,7 @@ jobs:
           persist-credentials: false
       - run: |
           node --test tests/test_c4_openapi_close_candidate.cjs tests/test_audit_twse_close_capture.cjs tests/test_stable_pages_push_scope.cjs
+          node --test tests/test_audit_twse_close_reliability.cjs
           node tests/test_c4_close_observations.js
           node tests/test_stable_app_update_lifecycle.js
   probe:
