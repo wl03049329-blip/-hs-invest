@@ -10,6 +10,7 @@ from scripts.completed_market_target import resolve, TZ
 from scripts.completed_market_recovery import recover, recovery_policy, scheduled_budget
 from scripts.verify_stable_pages import verify, target_matches
 from scripts.check_completed_market import audit_modules
+from scripts.update_radar_daily import HOLIDAY_URL, expected_day
 
 TARGET = "2026-12-11"
 NOW = dt.datetime(2026, 12, 11, 19, tzinfo=TZ)
@@ -37,6 +38,41 @@ class TargetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "HOLIDAY_CALENDAR_COVERAGE"):
             resolve(None, NOW, "daily", calendar=unavailable)
 
+    class CalendarClient:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def get(self, url):
+            # Same request/response boundary as the production calendar. Do
+            # not replace expected_day or TradingCalendar with a stub.
+            return {"url": url, "payload": self.rows if url == HOLIDAY_URL else {},
+                    "sha256": "f"*64, "fetched_at": "2026-12-11T10:00:00+00:00"}
+
+    def test_archive_implicit_matches_legacy_cutoff_weekend_and_holiday(self):
+        client = self.CalendarClient([{"Date":"2026-12-25", "Name":"休市", "Description":"無交易"}])
+        for month, day, hour, expected in (
+            (12, 11, 17, "2026-12-10"), (12, 11, 18, TARGET),
+            (12, 12, 0, TARGET), (12, 13, 19, TARGET), (12, 25, 20, "2026-12-24"),
+        ):
+            now = dt.datetime(2026, month, day, hour, tzinfo=TZ)
+            with self.subTest(now=now):
+                self.assertEqual(expected_day(client, now)[0], expected)
+                self.assertEqual(resolve(client, now, "00631l", "")["target_trading_date"], expected)
+
+    def test_archive_recovery_rejects_old_future_non_session_and_unknown_calendar(self):
+        client = self.CalendarClient([{"Date":"2026-12-25", "Name":"休市", "Description":"無交易"}])
+        midnight = dt.datetime(2026, 12, 12, 0, 1, tzinfo=TZ)
+        valid = resolve(client, midnight, "00631l", TARGET, "workflow_dispatch", 2)
+        self.assertEqual((valid["target_trading_date"], valid["attempt"]), (TARGET, 2))
+        with self.assertRaisesRegex(ValueError, "ARCHIVE_TARGET_NOT_LATEST_COMPLETED_SESSION"):
+            resolve(client, midnight, "00631l", "2026-12-10")
+        with self.assertRaisesRegex(ValueError, "UNCOMPLETED_DAY_1800_TAIPEI"):
+            resolve(client, midnight, "00631l", "2026-12-12")
+        with self.assertRaisesRegex(ValueError, "ARCHIVE_TARGET_NOT_LATEST_COMPLETED_SESSION"):
+            resolve(client, midnight.replace(hour=19), "00631l", "2026-12-12")
+        with self.assertRaisesRegex(ValueError, "HOLIDAY_CALENDAR_COVERAGE"):
+            resolve(self.CalendarClient([]), midnight, "00631l", TARGET)
+
 
 class RecoveryTest(unittest.TestCase):
     def make_run(self, *, status="completed", title="", offset=60):
@@ -58,6 +94,14 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(outcome, {"status": "RECOVERY_REQUESTED", "attempt": 1, "run_id": None,
                                    "observation": "DISPATCH_NOT_OBSERVED"})
         self.assertEqual(calls[0][2], {"target_date": TARGET, "recovery_attempt": "1"})
+
+    def test_queued_dispatch_is_not_started(self):
+        for github_state, expected in (("queued", "RUN_CREATED"), ("in_progress", "RUN_STARTED")):
+            run = self.make_run(status=github_state, title=f"HS recover {TARGET} 1", offset=0)
+            responses = iter([[], [run]])
+            outcome = recover("fixture/repo", "final", TARGET, NOW, allow=True,
+                              read=lambda *_: next(responses), send=lambda *_: None)
+            self.assertEqual((outcome["status"], outcome["run_id"]), (expected, 991))
 
     def test_both_absent_cannot_synthesize_receipt(self):
         result = recover("fixture/repo", "final", TARGET, NOW, allow=False,

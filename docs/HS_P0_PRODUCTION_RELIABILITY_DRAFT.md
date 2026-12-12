@@ -10,6 +10,26 @@ also ended at 12/10. Margin Risk was 12/10 and is outside this change.
 CNN is outside this change; US-session data is not assigned a Taiwan date.
 No post-close 12/11 recovery was independently observed at that cutoff.
 
+## 12/12 production reread
+
+The existing main pipeline, not PR #119, recovered the 12/11 trading date.
+All times below are Asia/Taipei.
+
+| Module | Producer and committed evidence | Publication evidence |
+| --- | --- | --- |
+| C4 FINAL | Run 48774986828; its FINAL calculation appended 12/11 in `06c988dc` at 19:40:00 | Actual deploy 48775416931 on descendant `86467619` at 19:44:16; FINAL read-back logged at 19:44:23 |
+| Six daily bar archives | Run 48774991400; all six verified in `86467619` at 19:41:22 | Deploy 48775416931 at 19:44:16; seven public files verified at 19:44:22 |
+| Portfolio TWSE / TPEx | Run 48774986828; `50cf2a6f` at 19:39:43, with TPEx advancing to 12/11 and TWSE already current | Deploy 48775416931 contained that commit; later public metadata reports both markets at 12/11 |
+| 00631L | Daily completion dispatched archive Run 48775894687; `7468db2e` at 19:44:54 | Public branch read-back at 19:44:55: 12/11, NT$21.60; no Pages dependency |
+| Futures | Scheduled Run 48907716095; `121a8f02` on 12/12 08:42:30 | Pages deploy 48907744633 at 08:43:41; public 12/11 date reread |
+
+The separate FINAL/Portfolio Pages runs 48775200678 and 48775174708 were
+green, but their deploy **steps** were skipped. The combined market run was
+red because Portfolio's immediate public read-back failed; the later
+daily deployment contained both committed updates. The latest public
+receipt at reread was V4.1.0, `f0ec34d3`, run 48957887266 (actual deploy
+12/12 17:29:54). This recovery is not evidence of the draft's behavior.
+
 ## Evidence and operation
 
 - Incident 48725700452 / 149782553831, checked out `a9c589b1`: TWSE raw EOD

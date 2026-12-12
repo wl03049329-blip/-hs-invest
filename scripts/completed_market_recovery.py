@@ -78,7 +78,7 @@ def observed_receipt(runs, now, module, target, attempt):
                and r.get("head_branch") == "main" and r.get("event") == "workflow_dispatch"
                and r.get("display_title") == f"HS recover {target} {attempt}"
                and r.get("created_at") and timestamp(r["created_at"]) >= now - dt.timedelta(seconds=5)]
-    return matches[0].get("id") if len(matches) == 1 else None
+    return matches[0] if len(matches) == 1 and type(matches[0].get("id")) is int and matches[0]["id"] > 0 else None
 
 
 def recover(repo, module, target, now, *, allow, read=reader, send=request):
@@ -96,7 +96,9 @@ def recover(repo, module, target, now, *, allow, read=reader, send=request):
             try:
                 observed = observed_receipt(query(), now, module, target, attempt)
                 if observed:
-                    out.update(status="RUN_STARTED", run_id=observed)
+                    # A queued Run is evidence of creation, not execution.
+                    state = "RUN_STARTED" if observed.get("status") == "in_progress" else "RUN_CREATED"
+                    out.update(status=state, run_id=observed["id"], observation=observed.get("status"))
                 else:
                     out["observation"] = "DISPATCH_NOT_OBSERVED"
             except (ValueError, KeyError, subprocess.SubprocessError):
