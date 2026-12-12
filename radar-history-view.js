@@ -4,7 +4,7 @@
   const C=root.HSRadarHistory,KEY='hsRadar.history.preferences.v1',INPUT_EVENTS=['mousemove','mousedown','touchstart','touchmove'];let active=null,source=null,sessionPreferences=null;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const num=v=>C.finite(v)?String(Number(v.toFixed(4))):'—',signed=v=>C.finite(v)?(v>0?'+':'')+num(v):'—';
-  const scoreNum=v=>root.HSC4Display.score(v),scoreSigned=v=>root.HSC4Display.signed(v);
+  const scoreNum=v=>root.HSC4Display.primary(v),scoreSigned=v=>root.HSC4Display.signed(v);
   const observationSymbols=['0050','00662','00757','00830','00935'];
   const splitHaltDates=new Set(['2026-11-11','2026-11-12','2026-11-13','2026-11-16']);
   const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
@@ -247,7 +247,7 @@ s.score=C.scores(artifact,symbol,contract,date=>completed(date)&&date<=cutoff(ne
       <header><time datetime="${esc(time)}">${displayDate(time)}</time><b>${esc(s.symbol)} ${esc(s.name)}</b></header>
       <div class="radarHistorySummary"><strong>${o?(o.halt?'分割停牌・無分數':scoreNum(o.value)+' 分'):c?scoreNum(c.value)+' 分':'該日未發布正式 C4'}</strong><span>${esc(o?.tier||c?.tier||'')}</span><span>${o?(o.halt?'最後有效 FINAL：'+displayDate(o.lastFinal):observationText):c&&c.delta!==null?(c.delta>0?'↑ ':c.delta<0?'↓ ':'→ ')+scoreSigned(c.delta):'暫無前筆正式比較'}</span></div>
       ${o?'':`<small>C4 前筆 ${c?.previousDate?displayDate(c.previousDate)+'｜'+scoreNum(c.previousValue)+' 分':'資料不足'}</small>
-      <div class="radarHistoryContributions">${C.FACTORS.map(({key,label})=>{const f=c?.factors.find(f=>f.key===key);return`<span>${label}${f?.weight!=null?' '+num(f.weight)+'%':''} <b>${scoreNum(f?.contribution)}</b></span>`;}).join('')}</div>`}
+      <div class="radarHistoryContributions">${C.FACTORS.map(({key,label})=>{const f=c?.factors.find(f=>f.key===key);return`<span>${label}${f?.weight!=null?' '+num(f.weight)+'%':''} <b>${root.HSC4Display.score(f?.contribution)}</b></span>`;}).join('')}</div>`}
       <div class="radarHistoryPrice"><b>原始收盤 ${num(p?.close)}</b><span>${signed(d.change)}（${d.returnPct===null?'—':signed(d.returnPct)+'%'}）</span></div>
       <div class="radarHistoryOHLC">${[['O',p?.open],['H',p?.high],['L',p?.low],['C',p?.close]].map(([k,v])=>`<span>${k} <b>${num(v)}</b></span>`).join('')}</div>
       <small>股價前筆 ${displayDate(d.previousPriceDate)}｜${esc(dataState(s,d).join(' · '))}</small>
@@ -366,7 +366,7 @@ s.score=C.scores(artifact,symbol,contract,date=>completed(date)&&date<=cutoff(ne
       ${o?`<h3>${o.halt?'分割停牌・無分數':observationText}</h3><dl>${cells(o.halt?[['最後有效 FINAL',displayDate(o.lastFinal)]]:[['日期',displayDate(d.time)],['觀察分數',scoreNum(o.value)+' 分'],['分級',o.tier]])}</dl>`:''}
       <h3>正式 C4</h3><dl>${cells([['正式總分',c?scoreNum(c.value)+' 分':'無正式 C4 紀錄'],['正式級距',c?.tier||'—'],['前筆正式分數',scoreNum(c?.previousValue)],['分數增減',scoreSigned(c?.delta)],['比較日期',displayDate(c?.previousDate)]])}</dl>
       <h3>三項正式因子</h3>${!c||c.factors.some(f=>f.raw===null||f.weight===null||f.contribution===null)?'<p>該日未保存正式分項資料</p>':''}
-      <table><thead><tr><th>指標／權重</th><th>原始值</th><th>加權貢獻</th></tr></thead><tbody>${C.FACTORS.map(({key,label})=>{const f=c?.factors.find(f=>f.key===key);return`<tr><th>${label}<small>${f?.weight!=null?num(f.weight)+'%':'權重未保存'}</small></th><td>${num(f?.raw)}</td><td>${scoreNum(f?.contribution)}</td></tr>`;}).join('')}</tbody></table>
+      <table><thead><tr><th>指標／權重</th><th>原始值</th><th>加權貢獻</th></tr></thead><tbody>${C.FACTORS.map(({key,label})=>{const f=c?.factors.find(f=>f.key===key);return`<tr><th>${label}<small>${f?.weight!=null?num(f.weight)+'%':'權重未保存'}</small></th><td>${num(f?.raw)}</td><td>${root.HSC4Display.score(f?.contribution)}</td></tr>`;}).join('')}</tbody></table>
       <p>直接讀取當時保存的正式計分輸出；未補算歷史分項。</p>
       <h3>ETF 原始行情</h3><dl>${cells([['Open',num(p?.open)],['High',num(p?.high)],['Low',num(p?.low)],['Close',num(p?.close)],['漲跌金額',signed(d.change)],['漲跌幅',d.returnPct===null?'—':signed(d.returnPct)+'%'],['前一有效價格日期',displayDate(d.previousPriceDate)]])}</dl>
       <p>原始價格漲跌不含配息。${d.dividends.length?' 當日除息 '+d.dividends.map(e=>num(e.amount)+' 元（'+esc(e.source)+'）').join('、'):''}</p>
