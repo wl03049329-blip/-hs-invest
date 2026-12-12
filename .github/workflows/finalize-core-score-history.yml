@@ -73,12 +73,22 @@ jobs:
           set -o pipefail
           timeout --signal=TERM 120s node scripts/finalize_core_score_history.js \
             --eod "${RUNNER_TEMP}/official-eod-market.json" \
+            --recovery-evidence "${RUNNER_TEMP}/final-recovery.json" \
             --expected-date "$expected_date" "${split_args[@]}" | tee "${RUNNER_TEMP}/finalized-core-result.log"
           if grep -q 'FINALIZED_CORE_HISTORY_SOURCE_NOT_READY' "${RUNNER_TEMP}/finalized-core-result.log"; then
             echo "::error::Official FINAL not published; prior verified FINAL retained."
             exit 1
           fi
           node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync("finalized-core-score-snapshots-v1.json")),d=process.argv[1];if(!p.snapshots.some(s=>s.date===d&&s.finalized===true&&s.snapshot_type==="FINALIZED_CLOSE"))throw Error("FINAL_DATE_NOT_PUBLISHED:"+d)' "$expected_date"
+      - name: Retain terminal FINAL failure evidence for bounded recovery
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/final-recovery.json
+          if-no-files-found: ignore
+          overwrite: false
+          retention-days: 3
       - name: Commit finalized EOD history only
         id: publish
         run: |

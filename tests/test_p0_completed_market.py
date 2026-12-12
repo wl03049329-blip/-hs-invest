@@ -5,9 +5,10 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from scripts.completed_market_target import resolve, TZ
-from scripts.completed_market_recovery import recover, recovery_policy, scheduled_budget
+from scripts.completed_market_recovery import read_final_failure, recover, recovery_policy, scheduled_budget
 from scripts.verify_stable_pages import verify, target_matches
 from scripts.check_completed_market import audit_modules
 from scripts.update_radar_daily import HOLIDAY_URL, expected_day
@@ -124,7 +125,59 @@ class RecoveryTest(unittest.TestCase):
 
     def test_unknown_failed_final_never_spends_another_attempt(self):
         runs = [self.make_run(title=f"HS recover {TARGET} 1") | {"conclusion": "failure"}]
-        self.assertEqual(recovery_policy(runs, NOW, "final", TARGET), ("VALIDATION_FAILED", None, None))
+        self.assertEqual(recovery_policy(runs, NOW, "final", TARGET), ("FAILURE_CAUSE_UNVERIFIED", None, None))
+
+    def test_delayed_history_after_inline_retry_missing_evening_schedule(self):
+        now = dt.datetime.fromisoformat("2026-12-11T18:47:00+08:00")
+        run = self.make_run() | {"event": "schedule", "conclusion": "failure",
+                                  "created_at": TARGET+"T15:30:00+08:00"}
+        receipts = iter([[run], []])
+        sent = []
+        with patch("scripts.completed_market_recovery.read_final_failure", return_value="SOURCE_NOT_READY"):
+            result = recover("fixture/repo", "final", TARGET, now, allow=True,
+                             read=lambda *_: next(receipts), send=lambda *args: sent.append(args))
+        self.assertEqual(result["status"], "RECOVERY_REQUESTED")
+        self.assertEqual(result["observation"], "DISPATCH_NOT_OBSERVED")
+        self.assertEqual(sent, [("fixture/repo", "finalize-core-score-history.yml",
+                                 {"target_date": TARGET, "recovery_attempt": "1"})])
+        for outcome, state in ((None, "FAILURE_CAUSE_UNVERIFIED"), ("VALIDATION_FAILED", "VALIDATION_FAILED")):
+            self.assertEqual(recovery_policy([run], now, "final", TARGET,
+                final_evidence=lambda *_: outcome), (state, None, None))
+        self.assertEqual(recovery_policy([run], now, "final", TARGET, final_evidence=lambda *_: "SOURCE_NOT_READY"),
+                         ("SOURCE_NOT_READY", 1, None))
+        mixed = [run, run | {"id": 992}]
+        self.assertEqual(recovery_policy(mixed, now, "final", TARGET,
+            final_evidence=lambda r, _: "SOURCE_NOT_READY" if r["id"] == 992 else "VALIDATION_FAILED"),
+            ("VALIDATION_FAILED", None, None))
+
+    def test_failure_artifact_bound_to_repository_run_attempt_sha_and_target(self):
+        repo = "fixture/repo"
+        run = self.make_run() | {"run_attempt": 2, "head_sha": A,
+                                 "repository": {"id": 7, "full_name": repo}, "conclusion": "failure"}
+        item = {"id": 35, "name": "final-recovery-991-2", "expired": False, "size_in_bytes": 512,
+                "workflow_run": {"id": 991, "head_branch": "main", "head_sha": A, "repository_id": 7}}
+        proof = {"schema": "HS_FINAL_RECOVERY_V1", "target": TARGET, "run_id": "991",
+                 "run_attempt": "2", "head_sha": A, "outcome": "SOURCE_NOT_READY"}
+
+        def response(artifacts, data, name="final-recovery.json"):
+            def api(endpoint):
+                if endpoint == "runs/991/artifacts?name=final-recovery-991-2&per_page=2":
+                    return json.dumps({"total_count": len(artifacts), "artifacts": artifacts}).encode()
+                self.assertEqual(endpoint, "artifacts/35/zip")
+                stream = io.BytesIO()
+                with ZipFile(stream, "w") as zipped:
+                    zipped.writestr(name, json.dumps(data))
+                return stream.getvalue()
+            return api
+
+        self.assertEqual(read_final_failure(repo, run, TARGET, api=response([item], proof)), "SOURCE_NOT_READY")
+        for changed in ({"target": "2026-12-10"}, {"run_attempt": "1"}, {"run_id": "992"}, {"head_sha": B}):
+            self.assertIsNone(read_final_failure(repo, run, TARGET, api=response([item], proof | changed)))
+        for changed in ({"expired": True}, {"workflow_run": item["workflow_run"] | {"repository_id": 9}},
+                        {"workflow_run": item["workflow_run"] | {"id": 992}}):
+            self.assertIsNone(read_final_failure(repo, run, TARGET, api=response([item | changed], proof)))
+        self.assertIsNone(read_final_failure(repo, run, TARGET, api=response([item, item], proof)))
+        self.assertIsNone(read_final_failure(repo, run, TARGET, api=response([item], proof, "../final-recovery.json")))
 
     def test_audit_recovers_missing_producer_but_not_healthy_modules(self):
         def intent(_client, _now, module, _target, _trigger):

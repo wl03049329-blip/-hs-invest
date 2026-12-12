@@ -9,11 +9,12 @@ const OUTPUT=path.join(ROOT,"finalized-core-score-snapshots-v1.json");
 const VERSION="FINAL_CORE_WEIGHT_V1", SCORED=Object.freeze(["0050","00662","00757","00830","00935"]), WAIT="009815";
 const WEIGHTS=Object.freeze({weekly_j:30,dd52:55,crash:15});
 class SourceNotReady extends Error{constructor(message,retryable=false){super(message);this.name="SourceNotReady";this.retryable=retryable}}
+class ContractRejected extends Error{}
 const finite=value=>Number.isFinite(Number(value))?Number(value):null;
 const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||""))?String(value):"";
 const read=(file,fallback)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"))}catch{return fallback}};
 const stable=value=>JSON.stringify(value);
-const fail=message=>{throw new Error(`FINALIZED_CORE_HISTORY_REJECTED ${message}`)};
+const fail=message=>{throw new ContractRejected(`FINALIZED_CORE_HISTORY_REJECTED ${message}`)};
 const notReady=(message,retryable=false)=>{throw new SourceNotReady(`FINALIZED_CORE_HISTORY_SOURCE_NOT_READY ${message}`,retryable)};
 function factor(value,name){
   const raw=finite(value?.raw),score=finite(value?.score),weight=finite(value?.weight),contribution=finite(value?.contribution);
@@ -150,7 +151,18 @@ async function main(){
   const calculate=attempt=>inputFromOfficialEod(read(path.resolve(args.eod||path.join(ROOT,"official-eod-market.json")),null),expected,
     (symbol,d,evidence)=>{if(symbol==="00662"&&d>="2026-11-17"&&!proof)notReady("00662_split_proof_missing");return decisionAtClose(symbol,d,d>="2026-11-17"?proof:null,evidence)},
     evidence=>console.log(JSON.stringify({event:"FINAL_HISTORY_DIAGNOSTIC",attempt,...evidence})));
-  const input=inputPath?read(inputPath,null):await retryTransient(calculate);
+  let input;
+  try{input=inputPath?read(inputPath,null):await retryTransient(calculate)}
+  catch(error){
+    if(!inputPath&&args["recovery-evidence"]&&expected&&expected===date(expected)&&
+       (error instanceof SourceNotReady||error instanceof ContractRejected)){
+      const evidence={schema:"HS_FINAL_RECOVERY_V1",target:expected,run_id:process.env.GITHUB_RUN_ID,
+        run_attempt:process.env.GITHUB_RUN_ATTEMPT,head_sha:process.env.GITHUB_SHA,
+        outcome:error.retryable===true?"SOURCE_NOT_READY":"VALIDATION_FAILED"};
+      fs.writeFileSync(args["recovery-evidence"],JSON.stringify(evidence)+"\n",{flag:"wx"});
+    }
+    throw error;
+  }
   const output=path.resolve(args.output||OUTPUT),result=append(read(output,{schema_version:1,core_score_version:VERSION,generated_at:null,snapshots:[]}),input);
   if(result.changed)writeAtomic(output,result.artifact);console.log(`FINALIZED_CORE_HISTORY ${result.changed?"published":"already_published"}`);
 }

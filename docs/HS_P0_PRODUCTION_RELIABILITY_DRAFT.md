@@ -50,8 +50,11 @@ receipt at reread was V4.1.0, `f0ec34d3`, run 48957887266 (actual deploy
   or FINAL. The 00631L enable variable and source/immutable append rules hold.
 - A scheduled watchdog may recover only in the bounded target window, only
   for its original attempt, and only if its Run is among the first two
-  independently listed eligible watchdog dispatch reservations. No automatic
-  rerun on a generic red FINAL; its producer owns the transient retry.
+  independently listed eligible watchdog dispatch reservations. A failed
+  standalone FINAL after the inline retry is recoverable only when its
+  terminal artifact proves a transient failure for this repo, workflow,
+  main Run/attempt, head SHA and exact target session. Generic red Runs,
+  missing evidence, and contract failures never authorize another request.
   Active writers are never duplicated; same workflow has 30-minute cooldown
   and at most two observed target attempts. The two-market writer is
   dispatched at most once per watchdog tick. Failed metadata lookup fails
@@ -96,3 +99,30 @@ Rollback via normal revert PR for this candidate's orchestration/code only.
 Record deploy/producer SHAs and public readback; leave appended verified
 market data intact. Do not alter frozen FINAL, LIVE, Railway, personal data,
 Incident #87, or PR #118. GO for development only; production is NO-GO.
+
+### Final gate and approval
+
+- **A — candidate first:** recheck the exact Draft head against latest main;
+  require targeted and all candidate CI to pass. Verify that captured evidence
+  contains no raw prices or tokens; check false or missing artifacts, exceptions
+  and publishing race fixtures. No production actions at this stage.
+- **B — separately approved controlled release:** only after explicit approval
+  for merge and normal main-only deployment. Record the current release receipt,
+  market data hashes, method/version and workflow SHAs before merge. Keep the
+  existing schedulers, permissions and limits; do not create an incident to
+  test recovery. If approval or CI is late, move to the next two verified
+  trading sessions rather than sampling partial days.
+- **C — two real trading days:** 12/14 and 12/15 are the first candidates;
+  reconfirm official opening status and preparation before each. For each
+  day record producer Run and target, five-symbol FINAL-or-refusal, cooldown
+  and attempt counts, writer activity, commit SHA, exact deploy Run/steps,
+  published date/content, and no regression to LIVE. Label recovery PENDING
+  if no natural incident occurs. Do not count a fixture or manual replay.
+- **D — next ten trading days:** repeat the same evidence capture; tally
+  missed or late publications, false successes, unobserved dispatches,
+  duplicate requests, runner time and first confirmed public read-back.
+- **Stop and escalate** on incorrect dates/scores, history overwritten,
+  failed-close bypass, write outside scope, a duplicate above budget, failed
+  public verification after the planned windows, or any regression in LIVE.
+  With separate approval revert only candidate orchestration/code via PR;
+  verify the resulting deployed receipt and preserve legitimate data commits.

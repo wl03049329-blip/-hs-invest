@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import datetime as dt
+from io import BytesIO
 import json
 from pathlib import Path
+import re
 import subprocess
+from zipfile import BadZipFile, ZipFile
 
 from scripts.completed_market_target import MODULES
 from scripts.verify_stable_pages import verify, target_matches
@@ -26,7 +29,7 @@ def timestamp(value):
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def recovery_policy(runs, now, module, target):
+def recovery_policy(runs, now, module, target, *, final_evidence=lambda _run, _target: None):
     """Any active writer blocks dispatch; only dated recovery runs count against the cap."""
     workflow = ROUTES[module][0]
     prefix = f"HS recover {target} "
@@ -43,16 +46,20 @@ def recovery_policy(runs, now, module, target):
                    dt.timedelta(0) <= now - timestamp(r["created_at"]) < COOLDOWN]
     if same_window:
         return "BOUNDED_COOLDOWN", None, None
-    if module == "final" and any(r.get("conclusion") == "failure" and
+    failures = [r for r in valid if module == "final" and r.get("status") == "completed"
+            and r.get("conclusion") == "failure" and
             (r in matching or (
                 r.get("event") == "schedule" and r.get("created_at") and
-                timestamp(r["created_at"]).astimezone(TZ) >=
                 dt.datetime.combine(dt.date.fromisoformat(target), dt.time(13, 30), TZ)
-            )) for r in valid):
-        # The producer itself retries structured transient failures. A red
-        # upstream Run with no structured public reason is not proof that
-        # another request is safe (e.g. split/close contract failure).
-        return "VALIDATION_FAILED", None, None
+                <= timestamp(r["created_at"]).astimezone(TZ) <= now
+            ))]
+    if failures:
+        outcomes = [final_evidence(run, target) for run in failures]
+        if "VALIDATION_FAILED" in outcomes:
+            return "VALIDATION_FAILED", None, None
+        if any(outcome != "SOURCE_NOT_READY" for outcome in outcomes):
+            return "FAILURE_CAUSE_UNVERIFIED", None, None
+        return "SOURCE_NOT_READY", len(matching) + 1, None
     return ("VALIDATION_FAILED" if any(r.get("conclusion") == "failure" for r in matching)
             else "DISPATCH_NOT_OBSERVED"), len(matching) + 1, None
 
@@ -63,6 +70,49 @@ def reader(repo, workflow, since):
         f"repos/{repo}/actions/workflows/{workflow}/runs?" + urlencode(
             {"branch": "main", "per_page": 100, "created": ">=" + since})], text=True, timeout=25)
     return [r for page in json.loads(result) for r in page["workflow_runs"]]
+
+
+def read_final_failure(repo, run, target, *, api=None):
+    """Only a small immutable artifact from the exact failed main Run attempt."""
+    if api is None:
+        def api(endpoint):
+            return subprocess.check_output(["gh", "api", f"repos/{repo}/actions/{endpoint}"], timeout=12)
+    try:
+        run_id, attempt, sha = run["id"], run["run_attempt"], run["head_sha"]
+        if (type(run_id) is not int or run_id <= 0 or type(attempt) is not int or attempt <= 0
+                or not re.fullmatch(r"[a-f0-9]{40}", sha)
+                or run["path"].split("@", 1)[0] != ".github/workflows/finalize-core-score-history.yml"
+                or run["head_branch"] != "main" or run["status"] != "completed"
+                or run["conclusion"] != "failure" or run["event"] not in {"schedule", "workflow_dispatch"}
+                or run["repository"]["full_name"].lower() != repo.lower()):
+            return None
+        name = f"final-recovery-{run_id}-{attempt}"
+        result = json.loads(api(f"runs/{run_id}/artifacts?name={name}&per_page=2"))
+        artifacts = result["artifacts"]
+        if result["total_count"] != 1 or len(artifacts) != 1:
+            return None
+        item = artifacts[0]
+        source = item["workflow_run"]
+        if (item["name"] != name or item["expired"] is not False or type(item["id"]) is not int
+                or item["id"] <= 0 or not 0 < item["size_in_bytes"] <= 16384
+                or source["id"] != run_id or source["head_branch"] != "main" or source["head_sha"] != sha
+                or source["repository_id"] != run["repository"]["id"]):
+            return None
+        contents = api(f"artifacts/{item['id']}/zip")
+        if len(contents) > 16384:
+            return None
+        with ZipFile(BytesIO(contents)) as archive:
+            files = archive.infolist()
+            if len(files) != 1 or files[0].filename != "final-recovery.json" or files[0].file_size > 4096:
+                return None
+            evidence = json.loads(archive.read(files[0]))
+        outcome = evidence.get("outcome")
+        return outcome if outcome in {"SOURCE_NOT_READY", "VALIDATION_FAILED"} and evidence == {
+            "schema": "HS_FINAL_RECOVERY_V1", "target": target, "run_id": str(run_id),
+            "run_attempt": str(attempt), "head_sha": sha, "outcome": outcome,
+        } else None
+    except (KeyError, ValueError, TypeError, AttributeError, OSError, BadZipFile, subprocess.SubprocessError):
+        return None
 
 
 def request(repo, workflow, inputs):
@@ -88,7 +138,8 @@ def recover(repo, module, target, now, *, allow, read=reader, send=request):
     query = lambda: read(repo, workflow, date_filter)
     try:
         runs = query()
-        state, attempt, run_id = recovery_policy(runs, now, module, target)
+        state, attempt, run_id = recovery_policy(
+            runs, now, module, target, final_evidence=lambda run, day: read_final_failure(repo, run, day))
         out = {"status": state, "run_id": run_id}
         if attempt is not None and allow:
             send(repo, workflow, {key: target, "recovery_attempt": str(attempt), **fields})
