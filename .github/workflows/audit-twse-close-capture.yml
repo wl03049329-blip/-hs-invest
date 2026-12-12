@@ -14,6 +14,7 @@ on:
     paths:
       - '.github/workflows/audit-twse-close-capture.yml'
       - 'scripts/*twse*close*.cjs'
+      - 'scripts/audit_twse_close_pinned_inputs.py'
       - 'scripts/c4_openapi_close_candidate.cjs'
       - 'tests/test_*close*.cjs'
   schedule:
@@ -42,6 +43,7 @@ jobs:
           persist-credentials: false
       - run: |
           node --test tests/test_c4_openapi_close_candidate.cjs tests/test_audit_twse_close_capture.cjs tests/test_stable_pages_push_scope.cjs
+          node --test tests/test_audit_twse_close_reliability.cjs tests/test_audit_twse_close_hardening.cjs
           node tests/test_c4_close_observations.js
           node tests/test_stable_app_update_lifecycle.js
   probe:
