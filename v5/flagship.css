@@ -19,6 +19,7 @@ body:has(#opportunity:not([hidden])){--silk:#efd093;--ink:#f6f2ea;--line:#3b362f
 #opportunity button[aria-pressed=true]{color:var(--silk);box-shadow:inset 0 -2px var(--silk)}
 #opportunity .actions button{flex:1;font-weight:600}
 #opportunity button:active{background:#39342b}
+#opportunity select{appearance:none;-webkit-appearance:none;color-scheme:dark;background-color:#222!important;color:#f6f2ea!important}
 #opportunity svg{display:block;width:100%;touch-action:pan-y}
 #opportunity :is(input,select){width:100%;background:#222;padding:10px;color:var(--ink);accent-color:var(--silk);font-size:16px}
 #opportunity :is(input,button,summary,select):focus-visible{outline:2px solid #f2d694}

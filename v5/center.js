@@ -75,7 +75,7 @@ function historyView(){
 }
 function scenario(){
  const box=find('#vbody');
- box.innerHTML='<p>這是假設情境，不是行情預測，也不是正式 C4 分數。</p><select aria-label="路徑"><option>單日急跌</option><option>連續下跌</option><option>緩慢回檔</option><option>反彈</option><option>自訂</option></select><label>幅度 % <input id="move" type="number" min="1" max="30" value="5"></label><label>天數（非單日）<input id="days" type="number" min="2" max="20" value="5"></label><details><summary>價格路徑與假設</summary>自訂每日累計漲跌 %，逗號分隔<input id="custom" value="-2,-4,-5">週一到五是假設交易日，不預測休市或公司行動。開盤等於前收，高低採開收邊界或再上下延伸 2%。只比較兩種假設，不是信賴區間。</details><button data-run>試算 →</button><article></article>';
+ box.innerHTML='<p>這是假設情境，不是行情預測，也不是正式 C4 分數。</p><label>假設路徑 ⌄</label><select aria-label="路徑"><option>單日急跌</option><option>連續下跌</option><option>緩慢回檔</option><option>反彈</option><option>自訂</option></select><label>幅度 % <input id="move" type="number" min="1" max="30" value="5"></label><label>天數（非單日）<input id="days" type="number" min="2" max="20" value="5"></label><details><summary>價格路徑與假設</summary>自訂每日累計漲跌 %，逗號分隔<input id="custom" value="-2,-4,-5">週一到五是假設交易日，不預測休市或公司行動。開盤等於前收，高低採開收邊界或再上下延伸 2%。只比較兩種假設，不是信賴區間。</details><button data-run>試算 →</button><article></article>';
  function run(){
  const n=+find('#days').value,m=+find('#move').value,k=find('select').selectedIndex;
  const out=find('article');
