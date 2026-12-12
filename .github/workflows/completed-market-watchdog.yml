@@ -10,12 +10,19 @@ on:
         description: 'Daily producer completion result; forces immediate public attestation, never grants health'
         required: false
         type: string
+      target_date:
+        type: string
   pull_request:
     paths:
       - '.github/workflows/completed-market-watchdog.yml'
       - 'scripts/check_completed_market.py'
+      - 'scripts/completed_market_*.py'
+      - 'scripts/verify_stable_pages.py'
+      - 'scripts/finalize_core_score_history.js'
       - 'tests/test_completed_market.py'
       - 'tests/test_completed_market_workflow.js'
+      - 'tests/test_p0_completed_market.py'
+      - 'tests/test_p0_final_diagnostics.cjs'
   workflow_run:
     # Audit actual publication, not merely producer success. Repairs use the
     # existing serialized collector; a healthy publication never dispatches it.
@@ -40,11 +47,20 @@ jobs:
           persist-credentials: false
       - run: |
           python -B -m unittest discover -s tests -p 'test_completed_market.py'
+          python -B -m unittest discover -s tests -p 'test_p0_completed_market.py'
+          python -B -m unittest discover -s tests -p 'test_stable_pages_publication.py'
+          python -B -m unittest discover -s tests -p 'test_wait_for_portfolio_pages.py'
+          python -B -m unittest discover -s tests -p 'test_futures_source_v2.py'
           node tests/test_completed_market_workflow.js
+          node tests/test_p0_final_diagnostics.cjs
+          node tests/test_finalized_core_score_history.js
+          node tests/test_radar_daily_workflow.js
+          node tests/test_radar_official_independence.js
+          node tests/test_lradar_v1.js
   audit:
     if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONDONTWRITEBYTECODE: "1"
@@ -52,6 +68,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -62,7 +79,10 @@ jobs:
         env:
           HS_COMPLETED_AUDIT_TRIGGER: ${{ github.event_name }}
           HS_COMPLETED_PRODUCER_RESULT: ${{ inputs.producer_result }}
-        run: python -m scripts.check_completed_market --repair --report "$RUNNER_TEMP/completed-market.json"
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+          HS_COMPLETED_MODULE_AUDIT: '1'
+          HS_00631L_ARCHIVE_ENABLED: ${{ vars.HS_00631L_OPEN_CLOSE_ARCHIVE_ENABLED }}
+        run: python -m scripts.check_completed_market --repair --target-date "$HS_REQUESTED_TARGET" --report "$RUNNER_TEMP/completed-market.json"
       - name: Report incomplete publication (not a trading signal)
         id: incident
         if: always()

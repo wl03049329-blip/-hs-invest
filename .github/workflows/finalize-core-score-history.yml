@@ -1,4 +1,5 @@
 name: Finalize official EOD Core Score history
+run-name: ${{ inputs.recovery_attempt && format('HS recover {0} {1}', inputs.target_date, inputs.recovery_attempt) || 'Finalize official EOD Core Score history' }}
 
 on:
   schedule:
@@ -9,6 +10,11 @@ on:
     - cron: "30 7,12,14,15 * * 1-5"
     - cron: "0 10 * * 1-5"
   workflow_dispatch:
+    inputs:
+      target_date:
+        type: string
+      recovery_attempt:
+        type: string
 
 permissions:
   contents: write
@@ -42,9 +48,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull --rebase origin main
       - name: Fetch validated official EOD market input
+        env:
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+          HS_RECOVERY_ATTEMPT: ${{ inputs.recovery_attempt }}
         run: |
           # Candidate only: the unchanged official OHLC/history proof decides.
-          expected_date="$(python -m scripts.check_completed_market --final-expected-only)"
+          expected_date="$(python -m scripts.check_completed_market --module final --target-date "$HS_REQUESTED_TARGET")"
           echo "HS_FINAL_EXPECTED_DATE=$expected_date" >> "$GITHUB_ENV"
           python scripts/fetch_official_eod_market.py \
             --expected-date "$expected_date" \
@@ -64,12 +73,22 @@ jobs:
           set -o pipefail
           timeout --signal=TERM 120s node scripts/finalize_core_score_history.js \
             --eod "${RUNNER_TEMP}/official-eod-market.json" \
+            --recovery-evidence "${RUNNER_TEMP}/final-recovery.json" \
             --expected-date "$expected_date" "${split_args[@]}" | tee "${RUNNER_TEMP}/finalized-core-result.log"
           if grep -q 'FINALIZED_CORE_HISTORY_SOURCE_NOT_READY' "${RUNNER_TEMP}/finalized-core-result.log"; then
             echo "::error::Official FINAL not published; prior verified FINAL retained."
             exit 1
           fi
           node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync("finalized-core-score-snapshots-v1.json")),d=process.argv[1];if(!p.snapshots.some(s=>s.date===d&&s.finalized===true&&s.snapshot_type==="FINALIZED_CLOSE"))throw Error("FINAL_DATE_NOT_PUBLISHED:"+d)' "$expected_date"
+      - name: Retain terminal FINAL failure evidence for bounded recovery
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/final-recovery.json
+          if-no-files-found: ignore
+          overwrite: false
+          retention-days: 3
       - name: Commit finalized EOD history only
         id: publish
         run: |
@@ -86,17 +105,9 @@ jobs:
         env:
           FINAL_CHANGED: ${{ steps.publish.outputs.changed }}
         run: |
-          if [ "$FINAL_CHANGED" != true ] && python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final --attempts 1; then
+          evidence=(--strict-scope final --target-date "$HS_FINAL_EXPECTED_DATE" --data-commit "$(git log -1 --format=%H -- finalized-core-score-snapshots-v1.json)")
+          if [ "$FINAL_CHANGED" != true ] && python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final --attempts 1 "${evidence[@]}"; then
             exit 0
           fi
-          previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hs-stable-pages.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].id // 0')
-          gh workflow run hs-stable-pages.yml --ref main
-          found=''
-          for attempt in $(seq 1 12); do
-            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hs-stable-pages.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].id // 0')
-            if [ "$id" -gt "$previous" ]; then found="$id"; break; fi
-            sleep 5
-          done
-          test -n "$found" || { echo '::error::PAGES_RUN_NOT_CREATED'; exit 1; }
-          gh run watch "$found" --interval 5 --exit-status
-          python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final
+          python -m scripts.wait_for_portfolio_pages
+          python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final "${evidence[@]}"
