@@ -1,4 +1,5 @@
 name: Update futures positioning
+run-name: ${{ inputs.recovery_attempt && format('HS recover {0} {1}', inputs.target_date, inputs.recovery_attempt) || 'Update futures positioning' }}
 
 on:
   schedule:
@@ -10,6 +11,11 @@ on:
     - cron: "0 12 * * 1-5"
     - cron: "0 23 * * 0-4"
   workflow_dispatch:
+    inputs:
+      target_date:
+        type: string
+      recovery_attempt:
+        type: string
 
 permissions:
   contents: write
@@ -20,6 +26,7 @@ concurrency:
 
 jobs:
   update:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +34,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Fetch and validate official TAIFEX positioning
-        run: python scripts/update_futures_position.py
+        env:
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+          HS_RECOVERY_ATTEMPT: ${{ inputs.recovery_attempt }}
+        run: |
+          target="$(python -m scripts.check_completed_market --module futures --target-date "$HS_REQUESTED_TARGET")"
+          python scripts/update_futures_position.py --target-date "$target"
       - name: Commit changed futures cache
         run: |
           git config user.name "github-actions[bot]"

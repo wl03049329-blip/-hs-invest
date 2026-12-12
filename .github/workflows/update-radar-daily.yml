@@ -1,5 +1,5 @@
 name: Update verified ETF radar daily OHLC
-run-name: HS daily close ${{ inputs.as_of || 'calendar-current' }}
+run-name: ${{ inputs.recovery_attempt && format('HS recover {0} {1}', inputs.as_of, inputs.recovery_attempt) || format('HS daily close {0}', inputs.as_of || 'calendar-current') }}
 
 on:
   schedule:
@@ -16,6 +16,8 @@ on:
         description: Fresh official overlap/action audit even if already current
         default: false
         type: boolean
+      recovery_attempt:
+        type: string
 
 permissions:
   contents: write
@@ -46,14 +48,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       DAILY_RESULT: ${{ needs.update.result }}
+      DAILY_TARGET: ${{ needs.update.outputs.target_date }}
     steps:
       - name: Request terminal public audit after producer completion
-        run: gh workflow run completed-market-watchdog.yml --repo "$GITHUB_REPOSITORY" --ref main -f producer_result="$DAILY_RESULT"
+        run: gh workflow run completed-market-watchdog.yml --repo "$GITHUB_REPOSITORY" --ref main -f producer_result="$DAILY_RESULT" -f target_date="$DAILY_TARGET"
       - name: Request independent 00631L close reconciliation after daily publication
-        if: always() && needs.update.result == 'success' && vars.HS_00631L_OPEN_CLOSE_ARCHIVE_ENABLED == '1'
-        run: gh workflow run audit-twse-close-capture.yml --repo "$GITHUB_REPOSITORY" --ref main -f archive_00631l=true
+        if: always() && needs.update.result == 'success' && needs.update.outputs.target_date != '' && vars.HS_00631L_OPEN_CLOSE_ARCHIVE_ENABLED == '1'
+        run: gh workflow run audit-twse-close-capture.yml --repo "$GITHUB_REPOSITORY" --ref main -f archive_00631l=true -f archive_target_date="$DAILY_TARGET"
   update:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      target_date: ${{ steps.collect.outputs.target_date }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -85,11 +91,15 @@ jobs:
         env:
           REQUESTED_AS_OF: ${{ inputs.as_of }}
           REVALIDATE: ${{ inputs.revalidate }}
+          HS_RECOVERY_ATTEMPT: ${{ inputs.recovery_attempt }}
         shell: bash
         run: |
           set -o pipefail
           args=(--evidence-dir "$RUNNER_TEMP/radar-daily-evidence")
-          if [ -n "$REQUESTED_AS_OF" ]; then args+=(--as-of "$REQUESTED_AS_OF"); fi
+          target="$(python -m scripts.check_completed_market --module daily --target-date "$REQUESTED_AS_OF")"
+          echo "HS_DAILY_TARGET=$target" >> "$GITHUB_ENV"
+          echo "target_date=$target" >> "$GITHUB_OUTPUT"
+          args+=(--as-of "$target")
           if [ "$REVALIDATE" = "true" ]; then args+=(--revalidate); fi
           python -m scripts.update_radar_daily "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/radar-daily.log"
       - name: Commit only independently validated candles and status
@@ -120,20 +130,12 @@ jobs:
         run: |
           type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type')
           if [ "$type" = workflow ]; then
-            if python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --attempts 1; then
+            if python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --attempts 1 \
+              --strict-scope daily --target-date "$HS_DAILY_TARGET" --data-commit "$(git log -1 --format=%H -- data/radar-history/status-v1.json)"; then
               echo "NOOP_PUBLIC_ARCHIVES_ALREADY_VERIFIED"
               exit 0
             fi
-            previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hs-stable-pages.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].id // 0')
-            gh workflow run hs-stable-pages.yml --ref main
-            found=''
-            for attempt in $(seq 1 12); do
-              id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hs-stable-pages.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].id // 0')
-              if [ "$id" -gt "$previous" ]; then found="$id"; break; fi
-              sleep 5
-            done
-            test -n "$found" || { echo '::error::PAGES_RUN_NOT_CREATED'; exit 1; }
-            gh run watch "$found" --interval 5 --exit-status
+            python -m scripts.wait_for_portfolio_pages
           else
             if python -m scripts.update_radar_daily --verify-public "https://wl03049329-blip.github.io/-hs-invest/"; then
               exit 0
@@ -144,7 +146,8 @@ jobs:
         run: |
           type=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type')
           if [ "$type" = workflow ]; then
-            python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/"
+            python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" \
+              --strict-scope daily --target-date "$HS_DAILY_TARGET" --data-commit "$(git log -1 --format=%H -- data/radar-history/status-v1.json)"
           else
             python -m scripts.update_radar_daily --verify-public "https://wl03049329-blip.github.io/-hs-invest/"
           fi

@@ -1095,7 +1095,7 @@ def write_market_cache(
     write_atomic(META_OUTPUT, meta)
 
 
-def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str], dict[str, Any]]:
+def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime, requested_market=None, *, independent=False) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str], dict[str, Any]]:
     items_by_market: dict[str, list[dict[str, Any]]] = {}
     statuses: dict[str, str] = {}
     previous_dates = existing_quotes.get("official_source_dates") or {}
@@ -1104,6 +1104,10 @@ def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime) -> tuple
     last_success = dict(previous_success) if isinstance(previous_success, dict) else {}
     checked_at = now.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
     for market, url in (("TWSE", TWSE_CLOSE_URL), ("TPEx", TPEX_CLOSE_URL)):
+        if requested_market is not None and market != requested_market:
+            items_by_market[market] = [item for item in existing_quotes.get("items", []) if item.get("market") == market]
+            statuses[market] = "cached_after_error"
+            continue
         try:
             payload = fetch_official_json(url)
             if not isinstance(payload, list):
@@ -1116,7 +1120,7 @@ def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime) -> tuple
             previous = [
                 item for item in existing_quotes.get("items", []) if item.get("market") == market
             ]
-            if not previous:
+            if not previous and not independent:
                 raise RuntimeError(f"{market} closing source failed: {exc}") from exc
             items_by_market[market] = previous
             statuses[market] = "cached_after_error"
@@ -1125,19 +1129,33 @@ def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime) -> tuple
     }
 
 
-def refresh_official_close_cache() -> None:
+def refresh_official_close_cache(target=None, requested_market=None) -> None:
     """Refresh portfolio closing quotes independently of the intraday session."""
     now = datetime.now(TAIPEI)
     existing = existing_payload(OUTPUT)
-    markets, statuses, official_fetch = fetch_official_rows(existing, now)
+    markets, statuses, official_fetch = (fetch_official_rows(existing, now, requested_market, independent=True)
+                                         if target else fetch_official_rows(existing, now))
     twse_rows = markets.get("TWSE", [])
     twse_report = latest_twse_daily_report(
         now, str(official_fetch["source_dates"].get("TWSE", "")), len(twse_rows),
-    )
+    ) if requested_market in (None, "TWSE") else None
     if twse_report is not None:
         markets["TWSE"], official_fetch["source_dates"]["TWSE"] = twse_report
         statuses["TWSE"] = "official_closing_data_daily_report"
         official_fetch["last_success_at"]["TWSE"] = official_fetch["checked_at"]
+    previous_close = existing.get("official_close_cache") or {}
+    if target:
+        for market in ("TWSE", "TPEx"):
+            unselected = requested_market is not None and market != requested_market
+            actual = official_fetch["source_dates"].get(market)
+            before = (previous_close.get("official_source_dates") or {}).get(market)
+            if unselected or actual != target or (before and before > target):
+                reason = "NOT_REQUESTED" if unselected else "SOURCE_NOT_READY" if not actual or actual < target else "SOURCE_DATE_MISMATCH"
+                print(f"PORTFOLIO_CLOSE_{reason} market={market} target={target} source={actual}")
+                statuses[market] = "cached_after_error"
+                markets[market] = [item for item in existing.get("items", []) if item.get("market") == market]
+                for key, prior in (("source_dates", "official_source_dates"), ("last_success_at", "official_last_success_at")):
+                    official_fetch[key][market] = (existing.get(prior) or {}).get(market)
     rows = merge_official_close_with_lkg(markets, existing.get("items", []))
     close_cache = {
         "version": 2,
@@ -1152,7 +1170,6 @@ def refresh_official_close_cache() -> None:
     }
     # A failed poll is not revocation of an already verified close. Preserve its
     # original per-market provenance, not the intervening delayed display row.
-    previous_close = existing.get("official_close_cache") or {}
     for market in ("TWSE", "TPEx"):
         if statuses.get(market) != "cached_after_error" or not previous_close.get("items"):
             continue
@@ -1163,11 +1180,16 @@ def refresh_official_close_cache() -> None:
             close_cache[field] = dict(close_cache[field])
             close_cache[field][market] = previous_close.get(field, {}).get(market)
         close_cache["sources"][market + "_close"] = previous_close.get("sources", {}).get(market + "_close")
+        if requested_market and market != requested_market:
+            # Do not replace the untouched peer's top-level status either.
+            statuses[market] = existing.get("source_status", {}).get(market, "cached_after_error")
     # An official feed may lag today's already-published MIS trade.  Never
     # replace a newer observation with an older close; equal-day official
     # closes do replace delayed observations after the feed catches up.
     prior = {item["code"]: item for item in existing.get("items", []) if isinstance(item, dict) and item.get("code")}
     rows = [prior[item["code"]] if item["code"] in prior and str(prior[item["code"]].get("date", "")) > str(item.get("date", "")) else item for item in rows]
+    if not rows:
+        raise ValueError("PORTFOLIO_CLOSE_NO_VERIFIED_ROWS")
     write_market_cache(rows, statuses, now, existing, official_fetch=official_fetch, official_close_cache=close_cache)
     print(f"OFFICIAL_CLOSE_CACHE_REFRESHED symbols={len(rows)} TWSE={statuses['TWSE']} TPEx={statuses['TPEx']}")
 
@@ -1328,7 +1350,15 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--official-close-only"]:
-        refresh_official_close_cache()
+    if sys.argv[1:2] == ["--official-close-only"]:
+        import argparse
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--official-close-only", action="store_true")
+        parser.add_argument("--target-date")
+        parser.add_argument("--market", choices=("TWSE", "TPEx"))
+        options = parser.parse_args()
+        if options.market and not options.target_date:
+            parser.error("--market needs --target-date")
+        refresh_official_close_cache(options.target_date, options.market)
     else:
         main()

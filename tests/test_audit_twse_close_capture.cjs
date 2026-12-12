@@ -150,8 +150,16 @@ test("workflow uses scheduled context, retains strict errors and immutable artif
   for(const s of ["--context", "HS_RUN_CREATED_AT", "HS_AUDIT_REPORT", "steps.audit.outcome == 'success'", "retention-days: 30", "timezone: 'Etc/UTC'"])assert.ok(w.includes(s),s);
   assert.ok(!w.includes("finalize_core_score_history"));assert.ok(!w.includes("FINMIND_TOKEN"));
   const block=w.replace(/\r\n/g,"\n").split("  archive-00631l:\n")[1];
-  for(const s of ["github.ref == 'refs/heads/main'","HS_00631L_OPEN_CLOSE_ARCHIVE_ENABLED","refs/heads/data/00631l-open-close",
-    "git cat-file -e","git push origin", "--expected-only","--00631l-health",'target "$expected"'])assert.ok(block.includes(s),s);
+  for(const s of ["github.ref == 'refs/heads/main'","vars.HS_00631L_OPEN_CLOSE_ARCHIVE_ENABLED == '1'",
+    "(github.event_name == 'schedule' || inputs.archive_00631l)", "refs/heads/data/00631l-open-close",
+    "git cat-file -e",'git push origin "$commit:$branch"', "--00631l-health",'target "$expected"'])assert.ok(block.includes(s),s);
+  assert.match(block,/permissions:\s*\n\s+contents: write/);
+  assert.match(block,/HS_REQUESTED_TARGET: \$\{\{ inputs\.archive_target_date \}\}/);
+  assert.match(block,/expected=\$\(python3 -m scripts\.check_completed_market --module 00631l --target-date "\$HS_REQUESTED_TARGET"\)/);
+  assert.ok(block.indexOf('--module 00631l')<block.indexOf('git push origin'));
+  const candidate=w.split("  archive-00631l-verify:")[1].split("  archive-00631l:")[0];
+  assert.match(candidate,/persist-credentials: false/);
+  assert.doesNotMatch(candidate,/git push|contents: write/);
   assert.ok(!block.includes("--force")&&!block.includes("TZ=Asia/Taipei date +%H"));
 });
 

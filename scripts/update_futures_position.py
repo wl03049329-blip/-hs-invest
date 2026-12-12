@@ -402,10 +402,10 @@ def comparable(payload: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in payload.items() if key != "updated_at"}
 
 
-def main() -> None:
+def main(target=None) -> None:
     existing = read_existing()
     now = datetime.now(timezone.utc)
-    expected = expected_trading_date(now)
+    expected = target or expected_trading_date(now)
     production_before = str(existing.get("data_date", ""))
     try:
         candidate, source_state, diagnostics = resolve_official_candidate(expected, [
@@ -420,6 +420,9 @@ def main() -> None:
         if candidate is None:
             raise RuntimeError(f"all official sources failed: {';'.join(diagnostics)}")
         current_date = candidate["data_date"]
+        if target and current_date != target:
+            emit_freshness(SOURCE_NOT_READY, expected=expected, source=current_date, production=production_before)
+            raise ValueError("FUTURES_SOURCE_DATE_MISMATCH")
         if source_state == SOURCE_NOT_READY:
             emit_freshness(SOURCE_NOT_READY, expected=expected, source=current_date, production=production_before)
             print(f"kept_previous_valid_futures_cache=true reason={';'.join(diagnostics)}")
@@ -515,4 +518,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--target-date")
+    args = parser.parse_args()
+    main(args.target_date)
