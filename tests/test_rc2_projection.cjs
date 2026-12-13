@@ -20,5 +20,12 @@ for(const name of ['rc.js','rc.css']){
  project.verifyResource(name,src);
  A.throws(()=>project.verifyResource(name,src+' '),/RC2_RESOURCE/);
 }
-console.log('PASS: exact 5 lines, full V4 projection, 2 resources; 15 negative controls');
+const js=read('flagship/rc.js');
+const changed=js.replace('Math.floor(n)','Math.round(n)');
+A.notEqual(changed,js);
+A.throws(()=>project.verifyResource('rc.js',changed),/RC2_RESOURCE_rc\.js/);
+const blob=require('node:crypto').createHash('sha1')
+ .update('blob '+Buffer.byteLength(js)+'\0').update(js).digest('hex');
+A.equal(blob,'3263c5ba249afa89abd0c8bb961b13077313fcbd');
+console.log('PASS: exact 5 lines, full V4 projection, 2 resources, approved JS blob and negative controls');
 
