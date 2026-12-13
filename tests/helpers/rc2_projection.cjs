@@ -24,7 +24,7 @@ const exact=[
     "    if(window.HSRC1) return window.HSRC1.card(row,index,dualTrack,marketState,emptyMessage,window.HSFinalCoreProduction.LABELS);"
   ]
 ];
-const resources={'rc.js':'616f4d476c59c160ab07ebbed6fc298b2b7ac5500c595891c537e5950b939bb9','rc.css':'7fe04bb73ea840af65104ce757fa7c9f3a6d8e7124897ddc0ce986400b61174e'};
+const resources={'rc.js':'616f4d476c59c160ab07ebbed6fc298b2b7ac5500c595891c537e5950b939bb9','rc.css':'4ff82fd764bb187f51d14de2bb947ec31296382b68d64b8a9fb3a2c6dcf37d4d'};
 module.exports=function project(source){
  const rows=source.split('\n');
  for(const [n,line] of exact.slice().reverse()){
