@@ -1,0 +1,33 @@
+name: V5 synthetic split contract only
+on:
+  pull_request:
+    branches: [dev/v5-rc2-refinement]
+    paths:
+      - v5/scenario.js
+      - tests/test_v5_split_proof.cjs
+      - .github/workflows/v5-split-synthetic.yml
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/v5-synthetic-split'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /v5/scenario.js
+            /tests/test_v5_split_proof.cjs
+      - name: Verify code and synthetic fixtures only
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test "$(git ls-files -t | grep '^H ' | wc -l)" -eq 2
+          node --check v5/scenario.js
+          node --check tests/test_v5_split_proof.cjs
+          node tests/test_v5_split_proof.cjs
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
