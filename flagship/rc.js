@@ -14,27 +14,57 @@ window.HSRC1=(()=>{
    if(old?.key===key)return old.html;
    const t=data.map(x=>Date.parse(x.asOf)),a=data.map(x=>x.rawScore),hi=Math.max(...a),lo=Math.min(...a);
    const dots=a.map((n,i)=>[4+292*(t[i]-t[0])/Math.max(1,t.at(-1)-t[0]),27-22*(n-lo)/Math.max(.01,hi-lo)]);
-   const html='<div class="rcChart"><svg role="img" aria-label="'+safe(day)+' 盤中 '+a.length+' 筆" viewBox="0 0 300 32" preserveAspectRatio="none"><path d="M0 16H300" stroke="#484336" stroke-dasharray="3 6"/>'+
-     dots.map(([x,y],i)=>(i&&t[i]-t[i-1]<=300000?'<path d="M'+dots[i-1].join(' ')+' L'+x+' '+y+'" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/>':'')+'<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+(i===a.length-1?2.25:1.15)+'" fill="currentColor"><title>'+safe(clock(data[i].asOf))+' · '+safe(a[i])+'</title></circle>').join('')+'</svg><div><span>高 '+main(hi)+'　低 '+main(lo)+'</span><span>'+a.length+' 筆</span></div><div><span>末筆 '+main(a.at(-1))+'</span><time>'+safe(clock(data.at(-1).asOf))+'</time></div></div>';
+   const gradient='rcGold'+symbol,fill='url(#'+safe(gradient)+')';
+   const path=dots.map(([x,y],i)=>i&&t[i]-t[i-1]<=300000?
+     '<path d="M'+dots[i-1].join(' ')+' L'+x+' '+y+' V32 H'+dots[i-1][0]+' Z" fill="'+fill+'"/>'+
+     '<path d="M'+dots[i-1].join(' ')+' L'+x+' '+y+'" stroke="currentColor" stroke-width="1.65" vector-effect="non-scaling-stroke"/>':'').join('');
+   const html='<div class="rcChart"><svg role="img" aria-label="'+safe(day)+' 盤中 '+a.length+' 筆" viewBox="0 0 300 32" preserveAspectRatio="none"><defs><linearGradient id="'+safe(gradient)+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#efbc51" stop-opacity=".29"/><stop offset="1" stop-color="#efbc51" stop-opacity=".02"/></linearGradient></defs>'+path+
+     dots.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i===a.length-1?2.3:1)+'" fill="'+(i===a.length-1?'#fff1bb':'currentColor')+'"><title>'+safe(clock(data[i].asOf))+' · '+safe(a[i])+'</title></circle>').join('')+'</svg>'+
+     '<div><time>'+safe(clock(data[0].asOf).slice(0,5))+'</time><span>'+a.length+' 筆</span><time>'+safe(clock(data.at(-1).asOf).slice(0,5))+'</time></div>'+
+     '<div><span>高 '+main(hi)+'</span><span>低 '+main(lo)+'</span><span>末 '+main(a.at(-1))+'</span></div></div>';
    cache.set(symbol,{key,html});return html;
  }
+ const precision=new Map(),titles=new Map();
  function card(row,index,view,state,empty,labels){
   const formal=view?.items?.[row.symbol]?.official;
   const f=formal?.status==='FINALIZED'&&formal.source_status==='FINALIZED_EOD'&&ok(formal.score)?formal:null;
   const live=row.useLive&&ok(row.rawScore),available=ok(row.rawScore),today=view?.target_date;
   const status=!available?'UNAVAILABLE':live?'LIVE':'FINAL';
   const last=row.previousSession,day=row.trajectoryDate||today;
-  const summary=plot(row.symbol,row.series,day)|| (last?'<div class="rcPrior">前次盤中　'+safe(last.date)+'<br>高 '+main(last.high)+'　低 '+main(last.low)+'　末 '+main(last.last)+'</div>':'<div class="rcPrior">'+safe(empty)+'</div>');
+  const summary=(day&&day!==today&&row.series.length?'<div class="rcPrior">前次盤中 '+safe(day)+'</div>':'')+(plot(row.symbol,row.series,day)||(last?'<div class="rcPrior">前次盤中 '+safe(last.date)+'<br>高 '+main(last.high)+'　低 '+main(last.low)+'　末 '+main(last.last)+'</div>':'<div class="rcPrior">'+safe(empty)+'</div>'));
   const context=live?'盤中預估':({PREMARKET:'開盤前',HOLIDAY:'休市',CLOSED:f?.trading_date===today?'正式收盤':'等待正式收盤',STALE:'時效待核驗'})[state]||(!available?'盤中待核驗':'正式參考');
   const tier=available?labels.find(x=>row.rawScore>=x.min)?.label:null;
-  const next=row.next?.highest?'已在最高級距':Number.isFinite(row.next?.distance)?'距 '+row.next.nextThreshold+' 分還差 '+number(row.next.distance):'門檻待核驗';
+  const next=row.next?.highest?'已在最高級距':Number.isFinite(row.next?.distance)?'距 '+row.next.nextThreshold+' 分差 '+number(row.next.distance):'門檻待核驗';
   const tone=row.delta>0?'up':row.delta<0?'down':'neutral';
   const delta='<span class="hsC4DeltaValue '+tone+'">'+signed(row.delta)+'</span>';
-  return '<article role="button" tabindex="0" class="hsDashboardC4Card rcStock '+(index?'is-compact':'is-leader')+'" data-c4-symbol="'+safe(row.symbol)+'" data-c4-source="'+status+'" aria-label="'+safe(row.symbol)+' '+safe(context)+' '+main(row.rawScore)+' 分，查看詳情">'+
-   '<div class="rcName"><span>'+(available?'0'+(index+1):'—')+'</span><b>'+safe(row.symbol)+'</b><small>'+safe(row.name)+'</small></div>'+
-   '<div class="rcMain"><div><small>'+safe(context)+'</small><strong>'+main(row.rawScore)+'</strong><b>'+safe(tier||'資料不足')+'</b></div><div class="rcTrace">'+summary+'</div></div>'+
-   '<div class="rcBasis"><span>正式 '+main(f?.score)+'　'+safe(f?.trading_date)+'</span><span>'+(live?'較正式 ':'較前次正式 ')+delta+'</span></div>'+
-   '<div class="rcFoot"><span>'+safe(next)+'</span><span>'+(live?'行情 '+safe(clock(row.live.market_as_of))+'</span><span>擷取 '+safe(clock(view.live_snapshot?.captured_at)):!available?safe(row.unavailableReason||empty):'盤中非即時')+'</span></div></article>';
+  const id=safe(row.symbol);
+  titles.set(row.symbol,{context,tier,score:main(row.rawScore)});
+  precision.set(row.symbol,[context+' '+(available?row.rawScore:'—'),'正式 '+(f?.score??'—')+' · '+(f?.trading_date||'—'),
+    (live?'盤中減正式':'較前次正式')+' '+signed(row.delta)+' 分（差額顯示至小數兩位）',
+    next,'走勢 '+(day||'—')+' · '+row.series.length+' 筆',live?'行情 '+row.live.market_as_of+' · 擷取 '+(view.live_snapshot?.captured_at||'—'):'未使用即時行情',
+    '主分數捨去小數，差額及級距採未取整分數。因此兩邊同為 49 分，也可能有差額。'].join('\n'));
+  return '<article role="button" tabindex="0" class="hsDashboardC4Card rcStock '+(index?'is-compact':'is-leader')+'" data-c4-symbol="'+id+'" data-c4-source="'+status+'" aria-label="'+id+' '+safe(context)+' '+main(row.rawScore)+' 分，查看詳情">'+
+   '<div class="rcName"><span>'+(available?'0'+(index+1):'—')+'</span><b>'+id+'</b><small>'+safe(row.name)+'</small></div>'+
+   '<div class="rcTier">'+safe(tier||'資料不足')+'</div>'+
+   '<div class="rcNumbers"><div><small>'+safe(context)+'</small><strong>'+main(row.rawScore)+'</strong></div>'+
+   '<div class="rcBasis"><small>正式</small>'+main(f?.score)+'</div><div><small>'+(live?'差額':'較前次')+'</small>'+delta+'</div></div>'+
+   '<div class="rcFoot">'+safe(next)+'</div>'+summary+
+   '<div class="rcMeta"><span>正式 '+safe(index?f?.trading_date?.slice(5):f?.trading_date)+'</span><span>'+(live?(index?'':'行情 ')+safe(clock(row.live.market_as_of)):!available?safe(row.unavailableReason||empty):'非即時')+'</span></div></article>';
+ }
+ function sync(){
+   const el=document.getElementById('hsDecisionCompact');
+   const identity=document.querySelector('.hsCoreDecisionHero .hsCoreIdentity span');
+   const id=identity?.textContent,focus=titles.get(id);
+   if(focus&&el){
+    const label=focus.tier||'資料不足';
+    el.textContent=id+' · '+focus.context+' '+focus.score+' 分 · '+label;
+    const hero=identity.closest('.hsCoreDecisionHero');
+    hero.querySelector('.hsCoreIdentity small').textContent=focus.context+' ｜ 長期趨勢';
+    hero.querySelector('.hsCoreHeroScore strong').textContent=label;
+    const score=hero.querySelector('.hsCoreHeroScore b');
+    if(score.firstChild?.nodeType===3)score.firstChild.nodeValue=String(focus.score);
+   }
+   compare();
  }
  const search=document.getElementById('rcFind');
  search?.addEventListener('input',()=>{
@@ -53,7 +83,19 @@ window.HSRC1=(()=>{
  quotes?.parentElement.addEventListener('toggle',compare);
  quotes?.addEventListener('click',e=>{const id=e.target.closest('button')?.dataset.id;if(id)openHomeC4RadarDetail(id)});
  const grid=document.getElementById('hsDashboardC4Grid');
- if(grid)new MutationObserver(compare).observe(grid,{childList:true});
+ if(grid){
+   new MutationObserver(sync).observe(grid,{childList:true});
+   const info=document.createElement('details');
+   info.className='rcFine';
+   info.innerHTML='<summary>核對原始分數、差額與時間</summary><div></div>';
+   function read(){
+    if(!info.open)return;
+    info.lastElementChild.textContent=Array.from(precision,([id,copy])=>id+'　'+copy).join('\n\n');
+   }
+   info.addEventListener('toggle',read);
+   new MutationObserver(read).observe(grid,{childList:true});
+   grid.after(info);
+ }
  document.addEventListener('visibilitychange',compare);
  return Object.freeze({card});
 })();
