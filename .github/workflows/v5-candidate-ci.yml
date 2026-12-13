@@ -1,0 +1,29 @@
+name: HS V5 candidate verification
+on:
+  pull_request:
+    branches: [dev/v5-rc2-refinement]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/v5-full-approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify approved projection, assets, data boundary and bot rollback
+        run: |
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git merge-base --is-ancestor "$BASE" HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          node tests/test_v5_split_proof.cjs
+          for file in v5/*.js; do node --check "$file"; done
+          GITHUB_SHA="$(git rev-parse HEAD)" node scripts/v5_verify_candidate.cjs "$RUNNER_TEMP/hs-v5-candidate"
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
