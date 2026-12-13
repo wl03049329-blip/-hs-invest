@@ -1,4 +1,6 @@
-/* RC1. Do not style the logo or override financial direction colours. */
+/* Prevent focus or scrollIntoView from panning the decorative overflow. */
+body #homeEtfBrief.homeEtfBrief{overflow:clip!important}
+/* RC2. Do not style the logo or override financial direction colours. */
 #homeEtfBrief #hsDashboardC4Grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
 #homeEtfBrief #hsDashboardC4Grid .rcStock{display:flex!important;flex-direction:column!important;gap:10px!important;grid-column:auto!important;grid-row:auto!important;align-items:stretch!important;justify-content:start!important;width:auto!important;min-width:0!important;min-height:0!important;height:auto!important;padding:clamp(10px,3vw,16px)!important;background:#19191b!important;border:1px solid #36342e!important;border-radius:17px!important;box-shadow:none!important;font:14px/1.42 system-ui;font-variant-numeric:tabular-nums;color:#f6f0e3;text-align:left;overflow-wrap:anywhere}
 #homeEtfBrief #hsDashboardC4Grid .rcStock.is-leader{grid-column:1/-1!important;padding:17px!important;background:linear-gradient(116deg,#26241f,#19191b 72%)!important;border-color:#6f5b35!important}
