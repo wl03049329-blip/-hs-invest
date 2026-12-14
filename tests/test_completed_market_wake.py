@@ -15,7 +15,7 @@ ENV = dict(HS_EOD_BOT_ID='42', GITHUB_ACTOR_ID='42', GITHUB_RUN_ATTEMPT='1',
 
 
 def run(i=1, when=NOW, event='workflow_dispatch'):
-    return dict(id=i, run_attempt=1, path=w.PATH, head_branch='main', event=event,
+    return dict(id=i, run_attempt=1, path=w.PATH, head_branch='main', event=event, status='queued',
                 created_at=when.isoformat(), actor={'id': 42},
                 display_title=w.PREFIX + (w.ticket(when) or ''))
 
@@ -41,10 +41,14 @@ class TestWake(unittest.TestCase):
         for i in (2,3):
             self.assertFalse(w.shared_budget(runs, i, DAY, NOW, ENV))
         later = NOW + dt.timedelta(hours=2)
+        for item in runs[1:]:
+            item.update(status="completed", conclusion="cancelled")
         runs.append(run(4, later))
-        self.assertTrue(w.shared_budget(runs, 4, DAY, later, dict(ENV, HS_EOD_SLOT=w.ticket(later))))
+        with patch.object(w, 'jobs', return_value=[]):
+            self.assertTrue(w.shared_budget(runs, 4, DAY, later, dict(ENV, HS_EOD_SLOT=w.ticket(later))))
         runs.append(run(5, later + dt.timedelta(hours=2), 'schedule'))
-        self.assertFalse(w.shared_budget(runs, 5, DAY, later + dt.timedelta(hours=2), cron))
+        with patch.object(w, 'jobs', return_value=[]):
+            self.assertFalse(w.shared_budget(runs, 5, DAY, later + dt.timedelta(hours=2), cron))
         self.assertFalse(w.shared_budget([], 1, DAY, NOW, ENV))
 
     def test_identity_age_callback_and_calendar(self):

@@ -27,6 +27,7 @@ on:
       - 'tests/test_completed_market_workflow.js'
       - 'tests/test_p0_completed_market.py'
       - 'tests/test_completed_market_wake.py'
+      - 'tests/test_completed_market_hardening.py'
       - 'tests/test_p0_final_diagnostics.cjs'
   workflow_run:
     # Audit actual publication, not merely producer success. Repairs use the
@@ -54,6 +55,7 @@ jobs:
           python -B -m unittest discover -s tests -p 'test_completed_market.py'
           python -B -m unittest discover -s tests -p 'test_p0_completed_market.py'
           python -B -m unittest discover -s tests -p 'test_completed_market_wake.py'
+          python -B -m unittest discover -s tests -p 'test_completed_market_hardening.py'
           python -B -m unittest discover -s tests -p 'test_stable_pages_publication.py'
           python -B -m unittest discover -s tests -p 'test_wait_for_portfolio_pages.py'
           python -B -m unittest discover -s tests -p 'test_futures_source_v2.py'
@@ -86,11 +88,18 @@ jobs:
           HS_COMPLETED_AUDIT_TRIGGER: ${{ github.event_name }}
           HS_EOD_SLOT: ${{ inputs.eod_slot }}
           HS_EOD_BOT_ID: ${{ vars.HS_EOD_BOT_ID }}
+          HS_EOD_PAGES_RECOVERY: ${{ vars.HS_EOD_PAGES_RECOVERY }}
           HS_COMPLETED_PRODUCER_RESULT: ${{ inputs.producer_result }}
           HS_REQUESTED_TARGET: ${{ inputs.target_date }}
           HS_COMPLETED_MODULE_AUDIT: '1'
           HS_00631L_ARCHIVE_ENABLED: ${{ vars.HS_00631L_OPEN_CLOSE_ARCHIVE_ENABLED }}
         run: python -m scripts.check_completed_market --repair --target-date "$HS_REQUESTED_TARGET" --report "$RUNNER_TEMP/completed-market.json"
+      - name: EOD reservation unused
+        if: always() && steps.audit.outputs.eod_post == 'unused'
+        run: echo 'No recovery POST attempted'
+      - name: EOD reservation spent
+        if: always() && steps.audit.outputs.eod_post == 'spent'
+        run: echo 'Recovery POST attempted; acceptance is not publication'
       - name: Report incomplete publication (not a trading signal)
         id: incident
         if: always()
