@@ -69,5 +69,17 @@ const env={
   await run();assert.equal(mutations[2].state,'closed');
   report={healthy:false,reasons:['OFFICIAL_CLOSE_NOT_CURRENT_TPEx']};
   await run();assert.match(mutations[3].body,/OFFICIAL_CLOSE_NOT_CURRENT_TPEx/);assert.equal(outputs.length,1);
+  const daily='daily:UNVERIFIED', pending='final:COMMITTED_NOT_PUBLISHED';
+  report={healthy:false,expected_completed_session:'2026-12-15',reasons:[pending,daily,'portfolio-twse:COMMITTED_NOT_PUBLISHED']};
+  await run();
+  report={...report,reasons:[daily]};
+  await run();
+  assert.equal(outputs.length,2,'partial recovery is not a new failure');
+  assert.match(prior.body,/daily:UNVERIFIED/);
+  assert(!prior.body.includes(pending));
+  report={...report,reasons:[daily,pending]};
+  await run();assert.equal(outputs.length,2,'relapse alerts');
+  report={...report,expected_completed_session:'2026-12-16'};
+  await run();assert.equal(outputs.length,2,'new session alerts');
   console.log('PASS watchdog waiting preserves alerts, incomplete reports, and verified recovery closes');
 })().catch(e=>{console.error(e);process.exitCode=1;});

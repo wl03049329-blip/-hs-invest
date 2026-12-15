@@ -193,6 +193,26 @@ class RecoveryTest(unittest.TestCase):
 
 
 class PublicTest(unittest.TestCase):
+    def test_dec16_pages_index_race(self):
+        from scripts.completed_market_recovery import attestation
+        target = "2026-12-15"
+        payload = {"snapshots": [{"date": target, "finalized": True, "snapshot_type": "FINALIZED_CLOSE",
+                                  "source": {"source_date": target}}]}
+        receipt = {"schema":"HS_STABLE_APP_RELEASE_V1", "run_id":"49588421476", "deployment_commit":B}
+        visible = [{"id":49588421476,"head_sha":B,"head_branch":"main","status":"completed","conclusion":"success"}]
+        with tempfile.TemporaryDirectory() as root, patch("scripts.completed_market_recovery.subprocess.check_output", return_value=A), \
+             patch("time.sleep"):
+            (Path(root) / "finalized-core-score-snapshots-v1.json").write_text(json.dumps(payload))
+            for second, body, expected in [(visible, payload, True), ([], payload, False), (visible, {}, False)]:
+                reads = iter([[], second])
+                def verifier(*args, **kw):
+                    return verify(*args, **kw, run_reader=lambda: next(reads),
+                        fetcher=lambda url, **_: io.BytesIO(json.dumps(receipt if "app-release" in url else body).encode()),
+                        deploy_reader=lambda _: [{"name":"deploy","conclusion":"success","steps":[
+                            {"name":"Deploy verified artifact","conclusion":"success"}]}], ancestor=lambda *_: True)
+                result = attestation(root, "https://fixture.invalid", "final", target, verifier=verifier)
+                self.assertEqual(result["status"], "PUBLISHED_VERIFIED" if expected else "COMMITTED_NOT_PUBLISHED")
+
     def test_twse_independent_of_tpex(self):
         data = {"market-quotes.json":{"official_close_cache":{
             "official_source_dates": {"TWSE": TARGET, "TPEx": "2026-12-10"},
