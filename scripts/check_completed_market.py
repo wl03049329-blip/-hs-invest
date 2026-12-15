@@ -173,10 +173,29 @@ def emit_report(report, destination):
     print(text)
 
 
+def record_reservation(spent):
+    from scripts.completed_market_wake import enabled
+    if os.getenv("GITHUB_OUTPUT") and enabled(os.environ):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            print("eod_post=" + ("spent" if spent else "unused"), file=out)
+
+
 def audit_modules(client, now, requested, allow_recovery, *, budget=lambda _target: False):
-    from scripts.completed_market_recovery import ROUTES, attestation, eligible, recover
+    from scripts.completed_market_recovery import ROUTES, attestation, eligible, recover, request
+    from scripts import completed_market_pages as pages, completed_market_wake as wake
     statuses = {}
     routed = set()
+    spent = False
+    page_result = None
+
+    def reserve():
+        nonlocal spent
+        spent = True
+
+    def send(*args):
+        reserve()  # Even a transport error after POST is charged.
+        request(*args)
+
     for module in MODULES:
         try:
             intent = resolve(client, now, module, requested, os.environ.get("HS_COMPLETED_AUDIT_TRIGGER", "local"))
@@ -192,13 +211,24 @@ def audit_modules(client, now, requested, allow_recovery, *, budget=lambda _targ
         statuses[module] = intent | state
         if state["status"] == "PUBLISHED_VERIFIED":
             continue
+        if state["status"] == "COMMITTED_NOT_PUBLISHED":
+            if (allow_recovery and wake.enabled(os.environ) and os.getenv("HS_EOD_PAGES_RECOVERY") == "1"
+                    and module != "00631l" and eligible(target, now, deadline) and budget(target)):
+                if page_result is None:
+                    page_result = pages.repair(Path(__file__).resolve().parents[1], state["data_commit"], now,
+                                               lambda: budget(target) and eligible(target, dt.datetime.now(TZ), deadline),
+                                               reserve)
+                statuses[module]["publication"] = page_result
+            continue  # Publication verification is not permission to rerun a writer.
         workflow = ROUTES[module][0]
         if workflow in routed:
             statuses[module]["recovery"] = {"status": "SHARED_WRITER_ALREADY_EVALUATED"}
             continue
         if allow_recovery and eligible(target, now, deadline) and budget(target):
             routed.add(workflow)
-            statuses[module]["recovery"] = recover(REPO, module, target, now, allow=True)
+            statuses[module]["recovery"] = recover(REPO, module, target, now, allow=True,
+                                                   check_writers=True, send=send)
+    record_reservation(spent)
     return statuses
 
 
@@ -228,6 +258,7 @@ def main():
     # to yesterday's expected bar. Pre-open/off-hours and date-only callers keep
     # their existing strict contracts; waiting cannot close a prior incident.
     if not (args.expected_only or args.final_expected_only) and 9 <= now.hour < 18:
+        record_reservation(False)
         emit_report(dict(healthy=None, deferred=True, reasons=["WAIT_COMPLETED_SESSION_GATE"], repair=[]), args.report)
         return
     extended = os.environ.get("HS_COMPLETED_MODULE_AUDIT") == "1" and not (args.expected_only or args.final_expected_only)
@@ -236,8 +267,18 @@ def main():
         expected, _, _ = expected_day(client, now, minimum_time=(13, 30) if args.final_expected_only else (18, 0))
         if extended:
             # EOD Pages triggers and producer callbacks attest only, and cannot
-            # form an event-triggered dispatch loop. Existing cron is the writer.
-            allow = (args.repair and os.environ.get("HS_COMPLETED_AUDIT_TRIGGER") == "schedule"
+            # form an event-triggered dispatch loop. Only cron or a pinned App can request repair.
+            from scripts import completed_market_wake as wake
+            external = wake.external(os.environ, now, args.target_date)
+            if os.environ.get("HS_EOD_SLOT"):
+                if not external:
+                    record_reservation(False)
+                    raise ValueError("EOD_WAKE_NOT_AUTHORIZED")
+                if expected != args.target_date:
+                    record_reservation(False)
+                    emit_report(dict(healthy=None, deferred=True, reasons=["NOT_TRADING_DAY"], repair=[]), args.report)
+                    return
+            allow = (args.repair and (os.environ.get("HS_COMPLETED_AUDIT_TRIGGER") == "schedule" or external)
                      and os.environ.get("GITHUB_RUN_ATTEMPT") == "1")
             history = []
             if allow:
@@ -248,7 +289,24 @@ def main():
                 except (OSError, ValueError, KeyError, subprocess.SubprocessError):
                     allow = False
             from scripts.completed_market_recovery import scheduled_budget
-            budget = lambda target: scheduled_budget(history, int(os.environ.get("GITHUB_RUN_ID") or "0"), target, now)
+            reservations = {}
+
+            def prior(run):
+                if run["id"] not in reservations:
+                    reservations[run["id"]] = wake.reservation(run, wake.jobs)
+                return reservations[run["id"]]
+
+            def budget(target):
+                rid = int(os.environ.get("GITHUB_RUN_ID") or "0")
+                if wake.enabled(os.environ):
+                    if external and not wake.external(os.environ, dt.datetime.now(TZ), target):
+                        return False
+                    try:
+                        return wake.shared_budget(history, rid, target, now, os.environ, read_jobs=prior)
+                    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+                        return False
+                return scheduled_budget(history, rid, target, now)
+
             modules = audit_modules(client, now, args.target_date or None, allow, budget=budget)
     if args.expected_only or args.final_expected_only:
         print(expected)
