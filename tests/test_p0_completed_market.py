@@ -193,6 +193,11 @@ class RecoveryTest(unittest.TestCase):
 
 
 class PublicTest(unittest.TestCase):
+    def test_missing_symbol_not_a_recovery(self):
+        from scripts.check_completed_market import inspect
+        report = inspect(TARGET, {}, {"symbols":{}}, {})
+        self.assertEqual(report["daily_unverified"]["00662"]["status"], "MISSING")
+
     def test_dec16_pages_index_race(self):
         from scripts.completed_market_recovery import attestation
         target = "2026-12-15"
@@ -203,11 +208,13 @@ class PublicTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, patch("scripts.completed_market_recovery.subprocess.check_output", return_value=A), \
              patch("time.sleep"):
             (Path(root) / "finalized-core-score-snapshots-v1.json").write_text(json.dumps(payload))
-            for second, body, expected in [(visible, payload, True), ([], payload, False), (visible, {}, False)]:
+            for second, body, expected in [(visible, payload, True), ([], payload, False), (visible, {}, False),
+                                          ([dict(visible[0], head_sha=A)], payload, False)]:
                 reads = iter([[], second])
+                receipts = iter([dict(receipt, deployment_commit="c"*40), receipt])
                 def verifier(*args, **kw):
                     return verify(*args, **kw, run_reader=lambda: next(reads),
-                        fetcher=lambda url, **_: io.BytesIO(json.dumps(receipt if "app-release" in url else body).encode()),
+                        fetcher=lambda url, **_: io.BytesIO(json.dumps(next(receipts) if "app-release" in url else body).encode()),
                         deploy_reader=lambda _: [{"name":"deploy","conclusion":"success","steps":[
                             {"name":"Deploy verified artifact","conclusion":"success"}]}], ancestor=lambda *_: True)
                 result = attestation(root, "https://fixture.invalid", "final", target, verifier=verifier)

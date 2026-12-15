@@ -118,7 +118,10 @@ jobs:
                 try { previous=JSON.parse(prior.body.slice(prior.body.indexOf('\n\n{')+2,prior.body.lastIndexOf('\nRun: '))); }
                 catch { /* An unrecognized prior report cannot suppress an alert. */ }
               }
-              const known=previous?.healthy===false&&Array.isArray(previous.reasons);
+              const known=previous?.healthy===false&&Array.isArray(previous.reasons)&&
+                previous.reasons.every(reason=>typeof reason==='string')&&
+                Object.values(previous.daily_unverified || {}).every(row=>row && typeof row==='object' &&
+                  (row.reason==null || typeof row.reason==='string'));
               if(known&&incidentKey(previous)===incidentKey(report)) {
                 core.notice('Known incomplete publication; existing issue unchanged.',{title:'Completed market publication: repeat'});
                 core.setOutput('disposition','duplicate');
@@ -128,10 +131,15 @@ jobs:
                 else await github.rest.issues.create({...context.repo,title:'Completed market publication requires attention',body});
                 // Record partial recovery so a subsequent relapse alerts again.
                 // Only a strict subset with unchanged remaining diagnostics qualifies.
+                const remaining=Object.keys(report.daily_unverified || {});
+                const oldRows=Object.entries(previous?.daily_unverified || {});
+                const reduced=oldRows.filter(([s])=>remaining.includes(s));
+                const fewerRows=remaining.length>0 && reduced.length<oldRows.length &&
+                  report.reasons.includes('daily:UNVERIFIED');
                 if(known && report.expected_completed_session && report.reasons.length &&
                    report.reasons.every(reason=>previous.reasons.includes(reason)) &&
-                   previous.reasons.some(reason=>!report.reasons.includes(reason)) &&
-                   incidentKey({...previous,reasons:report.reasons})===incidentKey(report)) {
+                   (fewerRows || previous.reasons.some(reason=>!report.reasons.includes(reason))) &&
+                   incidentKey({...previous,reasons:report.reasons,daily_unverified:Object.fromEntries(reduced)})===incidentKey(report)) {
                   core.notice('Partial recovery; remaining incident still open.');
                   core.setOutput('disposition','duplicate');
                 }
