@@ -69,9 +69,52 @@ function sessions(rows, since, now) {
   if (new Set(dates).size !== dates.length) throw Error("MARKET_SESSION_DUPLICATE");
   return dates.filter(day => day >= since);
 }
-function missingReceipts(days, names, prefix) {
-  const known = new Set(names);
-  return days.filter(day => !["18-20","20-20","manual"].some(slot => known.has(prefix+day+"-ok-"+slot)));
+// Legacy V1 only. A manual run is not proof of a scheduled slot.
+// Signed V2 plans remain exclusively under authorize + validateArtifact.
+function missingReceipts(days, artifacts, prefix, read, now=Date.now(), errors=[]) {
+  const repo="wl03049329-blip/-hs-invest";
+  const {original,sha}=require("./audit_twse_close_reliability.cjs");
+  const {decode}=require("./audit_twse_close_github_identity.cjs");
+  const check=(v,reason)=>{if(!v)throw Error(reason);};
+  return days.filter(day=>!artifacts.some(a=>{
+    const slot=["18:20","20:20"].find(s=>a?.name===prefix+day+"-ok-"+s.replace(":","-"));
+    if(!slot)return false;
+    try {
+      const id=a.workflow_run?.id;
+      check(prefix==="twse-close-main-"&&Number.isSafeInteger(id)&&id>0,"RUN_ID");
+      const run=JSON.parse(read("runs/"+id));
+      check(run.id===id&&run.run_attempt===1&&run.repository?.full_name===repo&&
+        run.head_repository?.full_name===repo&&run.head_branch==="main"&&run.event==="schedule"&&
+        run.path===".github/workflows/audit-twse-close-capture.yml"&&run.conclusion==="success","RUN_SCOPE");
+      const pair=artifacts.filter(b=>b.name===prefix+day&&b.workflow_run?.id===id);
+      check(pair.length===1&&pair[0].id!==a.id,"PAIR_MISSING_OR_AMBIGUOUS");
+      const bodies=[a,pair[0]].map(b=>{
+        check(Number.isSafeInteger(b.id)&&b.id>0&&b.expired===false&&Date.parse(b.expires_at)>now&&
+          b.workflow_run.head_sha===run.head_sha&&b.workflow_run.head_branch==="main"&&
+          Date.parse(b.created_at)<=Date.parse(run.updated_at)&&Date.parse(run.updated_at)<=now,"ARTIFACT_SCOPE");
+        const zip=read("artifacts/"+b.id+"/zip");
+        check(b.digest==="sha256:"+sha(zip),"ZIP_DIGEST");
+        return decode(zip);
+      });
+      check(bodies[0].equals(bodies[1]),"PAIR_MISMATCH");
+      const r=JSON.parse(bodies[0]);
+      check(Buffer.from(JSON.stringify(r,null,2)+"\n").equals(bodies[0])&&r.slot===slot&&
+        Object.keys(r).sort().join(",")==="collectedAt,date,licenseReference,rawRetained,responseChanged,schema,sha256,slot,source,sourceAttribution,symbols,timing"&&
+        typeof r.sha256==="string"&&Object.values(r.symbols).every(v=>typeof v.digest==="string"&&
+          Object.keys(v).sort().join(",")==="corporateActions,digest,revised,scoreEligible,status"),"V1_FORMAT");
+      const timing=scheduleContext(new Date(r.timing.executedAt),slot,run.created_at);
+      check(JSON.stringify(timing)===JSON.stringify(r.timing)&&timing.targetDate===day&&
+        Date.parse(timing.executedAt)>=Date.parse(run.run_started_at)&&
+        Date.parse(timing.executedAt)<=Date.parse(r.collectedAt)&&
+        [a,pair[0]].every(b=>Date.parse(r.collectedAt)<=Date.parse(b.created_at)),"REPLAY_OR_TIME");
+      original(r,{date:day,slot},{id:String(id),attempt:1,started_at:run.run_started_at,
+        repository:repo,ref:"refs/heads/main",workflow:run.path,environment:"legacy",head_sha:run.head_sha});
+      return true;
+    } catch(e) {
+      errors.push({day,slot,reason:/^[A-Z_]+$/.test(e.message)?e.message:"READBACK_UNVERIFIED"});
+      return false;
+    }
+  }));
 }
 async function main() {
   const at=new Date(),now = new Date(+at+8*3600000).toISOString().slice(0,10);
@@ -88,9 +131,12 @@ async function main() {
   const prefix = "twse-close-" + process.env.GITHUB_REF_NAME.replaceAll("/","-") + "-";
   const pages = JSON.parse(execFileSync("gh",["api","--paginate","--slurp",
     `repos/${process.env.GITHUB_REPOSITORY}/actions/artifacts?per_page=100`],{encoding:"utf8",maxBuffer:24e6}));
-  const receipts = pages.flatMap(page => page.artifacts).filter(a => !a.expired).map(a => a.name);
-  const missing = missingReceipts(days, receipts, prefix);
-  const report={scope:"watchdog",healthy:!missing.length,timing,source:marketSource,
+  const errors=[];
+  const read=path=>execFileSync("gh",["api","repos/wl03049329-blip/-hs-invest/actions/"+path],
+    {maxBuffer:1e6,timeout:15000,stdio:["ignore","pipe","pipe"]});
+  const missing = missingReceipts(days,pages.flatMap(page=>page.artifacts),prefix,read,Date.now(),errors);
+  const report={scope:"watchdog",healthy:!missing.length,timing,source:marketSource,errors,missing,
+    verifiedOriginalDays:days.filter(day=>!missing.includes(day)),
     calendarCoverage:"OBSERVED_SESSIONS_ONLY_NOT_A_HOLIDAY_CERTIFICATE",observedSessions:days,
     incidents:missing.map(date=>({date,code:"MISSED_CAPTURE_RECEIPT"}))};
   if(process.env.HS_AUDIT_REPORT)require("node:fs").writeFileSync(process.env.HS_AUDIT_REPORT,JSON.stringify(report,null,2)+"\n",{flag:"wx"});

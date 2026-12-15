@@ -20,7 +20,7 @@ function decode(bytes){
   const python=process.env.HS_TWSE_AUDIT_PYTHON??(process.platform==="win32"?"python":"python3");
   return execFileSync(python,["-c",
     "import io,sys,zipfile; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); "+
-    "n=z.infolist(); assert len(n)==1 and n[0].filename=='receipt.json' and n[0].file_size<=16384; "+
+    "n=z.infolist(); (len(n)==1 and n[0].filename=='receipt.json' and n[0].file_size<=16384) or sys.exit(1); "+
     "sys.stdout.buffer.write(z.read(n[0]))"],{input:bytes,maxBuffer:20000,stdio:["pipe","pipe","pipe"]});
 }
 function githubReader({expected,token,fetchImpl=fetch,decodeArchive=decode}){
@@ -82,4 +82,4 @@ function githubReader({expected,token,fetchImpl=fetch,decodeArchive=decode}){
   };
   return Object.freeze({getRun:readRun,getArtifact:readArtifact});
 }
-module.exports={githubReader};
+module.exports={githubReader,decode};

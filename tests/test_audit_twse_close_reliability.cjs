@@ -120,7 +120,7 @@ test("artifact paging, expiry and a forged same-name artifact cannot grant healt
   const pages=await R.listArtifacts(async cursor=>cursor===null?{artifacts:[{expired:true}],next:"page2"}:{artifacts:[metadata],next:null});
   assert.equal(pages.length,2);
   await assert.rejects(R.listArtifacts(async()=>({artifacts:[],next:"again"})),/INCOMPLETE/);
-  assert.deepEqual(old.missingReceipts([date],["twse-close-main-"+date+"-ok-18-20"],"twse-close-main-"),[]);
+  assert.deepEqual(old.missingReceipts([date],["twse-close-main-"+date+"-ok-18-20"],"twse-close-main-"),[date]);
   assert.throws(()=>R.validateArtifact(metadata,run,JSON.stringify({...a,source_date:"2026-12-09"}),int,expected),/CONTENT/);
   assert.throws(()=>R.validateArtifact({...metadata,run_id:"999"},run,JSON.stringify(a),int,expected),/UNAVAILABLE/);
   assert.throws(()=>R.validateArtifact({...metadata,expired:true},run,JSON.stringify(a),int,expected),/UNAVAILABLE/);
