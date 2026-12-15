@@ -385,7 +385,7 @@ def execute_slot(trading_date: str, slot: str, python: str = sys.executable) -> 
         "HS_RADAR_TRADING_DATE": trading_date,
         "HS_INTRADAY_TRIGGER_SOURCE": trigger_source,
     })
-    updater = run_observed([python, "scripts/update_market_quotes.py"], env=env)
+    updater = run_observed([python, "-m", "scripts.update_market_quotes"], env=env)
     attempt = read_refresh_attempt()
     if updater.returncode != 0:
         output = "\n".join(part for part in (updater.stdout, updater.stderr) if part)
