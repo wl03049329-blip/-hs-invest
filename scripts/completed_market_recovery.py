@@ -228,7 +228,9 @@ def attestation(root, site, module, target, archive_check=None, verifier=verify)
             return {"status": "UNVERIFIED", "observed_date": existing}
         commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", data_path],
                                          cwd=root, text=True, timeout=10).strip()
-        ok = verifier(root, site, attempts=1, verify_final=scope == "final", verify_quotes=scope in {"TWSE", "TPEx"},
+        # The public receipt can precede visibility in the successful Runs index.
+        # Repeat the entire read-only proof once, never a producer or deploy.
+        ok = verifier(root, site, attempts=2, delay=5, verify_final=scope == "final", verify_quotes=scope in {"TWSE", "TPEx"},
                       scope=scope, target=target, data_commit=commit)
         return {"status": "PUBLISHED_VERIFIED" if ok else "COMMITTED_NOT_PUBLISHED", "data_commit": commit}
     except (ValueError, KeyError, OSError, subprocess.SubprocessError):
