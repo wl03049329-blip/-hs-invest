@@ -131,13 +131,28 @@ def observed_receipt(runs, now, module, target, attempt):
     return matches[0] if len(matches) == 1 and type(matches[0].get("id")) is int and matches[0]["id"] > 0 else None
 
 
-def recover(repo, module, target, now, *, allow, read=reader, send=request):
+def recover(repo, module, target, now, *, allow, read=reader, send=request, check_writers=False):
     workflow, key, fields = ROUTES[module]
     # Target-bound lookback exceeds the only eligible retry window, including midnight.
     date_filter = (now - dt.timedelta(days=2)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     query = lambda: read(repo, workflow, date_filter)
     try:
         runs = query()
+        if check_writers and module == "final":
+            # A scheduled quotes run also computes FINAL under hs-eod-core-history.
+            other = read(repo, ROUTES["portfolio-twse"][0], date_filter)
+            if any(r["event"] == "schedule" and r["status"] != "completed" for r in other):
+                return {"status": "RUN_IN_PROGRESS"}
+        if check_writers and module == "00631l":
+            # A lagging raw CDN is not permission to re-archive a committed day.
+            raw = subprocess.check_output(["gh", "api",
+                f"repos/{repo}/contents/index.json?ref=data%2F00631l-open-close",
+                "-H", "Accept: application/vnd.github.raw+json"], text=True, timeout=15)
+            dates = [dt.date.fromisoformat(row["trading_date"]) for row in json.loads(raw)["records"]]
+            if not dates or dates != sorted(set(dates)):
+                return {"status": "UNVERIFIED"}
+            if dates[-1] >= dt.date.fromisoformat(target):
+                return {"status": "ARCHIVE_PRESENT_PUBLIC_UNVERIFIED"}
         state, attempt, run_id = recovery_policy(
             runs, now, module, target, final_evidence=lambda run, day: read_final_failure(repo, run, day))
         out = {"status": state, "run_id": run_id}
@@ -155,7 +170,7 @@ def recover(repo, module, target, now, *, allow, read=reader, send=request):
             except (ValueError, KeyError, subprocess.SubprocessError):
                 out["observation"] = "UNVERIFIED"
         return out
-    except (ValueError, KeyError, subprocess.SubprocessError):
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
         return {"status": "UNVERIFIED"}
 
 
@@ -213,7 +228,9 @@ def attestation(root, site, module, target, archive_check=None, verifier=verify)
             return {"status": "UNVERIFIED", "observed_date": existing}
         commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", data_path],
                                          cwd=root, text=True, timeout=10).strip()
-        ok = verifier(root, site, attempts=1, verify_final=scope == "final", verify_quotes=scope in {"TWSE", "TPEx"},
+        # The public receipt can precede visibility in the successful Runs index.
+        # Repeat the entire read-only proof once, never a producer or deploy.
+        ok = verifier(root, site, attempts=2, delay=5, verify_final=scope == "final", verify_quotes=scope in {"TWSE", "TPEx"},
                       scope=scope, target=target, data_commit=commit)
         return {"status": "PUBLISHED_VERIFIED" if ok else "COMMITTED_NOT_PUBLISHED", "data_commit": commit}
     except (ValueError, KeyError, OSError, subprocess.SubprocessError):
