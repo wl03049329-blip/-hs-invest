@@ -408,8 +408,14 @@ def fetch_mis_snapshot(
     parsed_by_code: dict[str, dict[str, Any]] = {}
     raw_required: dict[str, dict[str, Any]] = {}
     rejected_required: dict[str, dict[str, Any]] = {}
-    for batch in batches:
-        parsed, raw, rejected = inspect_mis_batch(fetch_mis_batch(batch), required_codes)
+    for index, batch in enumerate(batches, 1):
+        started = time_module.monotonic()
+        try:
+            response = fetch_mis_batch(batch)
+        except TimeoutError as exc:
+            elapsed = time_module.monotonic() - started
+            raise TimeoutError(f"TWSE_MIS_INITIAL_TIMEOUT batch={index}/{len(batches)} elapsed={elapsed:.2f}s") from exc
+        parsed, raw, rejected = inspect_mis_batch(response, required_codes)
         parsed_by_code.update(parsed)
         raw_required.update(raw)
         rejected_required.update(rejected)
