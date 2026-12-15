@@ -21,6 +21,26 @@ def run(i=1, when=NOW, event='workflow_dispatch'):
 
 
 class TestWake(unittest.TestCase):
+    def test_missing_final_daily_and_watchdog_crons(self):
+        # No native runs, only the authenticated external envelope. Never send a POST.
+        from scripts import completed_market_recovery as recovery
+        def attest(root, site, module, target):
+            return {"status":"UNVERIFIED" if module in ("final","daily") else "PUBLISHED_VERIFIED"}
+        def isolated(*args, **kwargs):
+            return recover(*args, **kwargs, read=lambda *_: [])
+        with patch.object(check,"resolve",return_value={"target_trading_date":DAY,"expected_deadline":NOW.isoformat()}), \
+             patch.object(recovery,"attestation",side_effect=attest), \
+             patch.object(recovery,"recover",side_effect=isolated), patch.object(recovery,"request") as send, \
+             patch.object(check,"record_reservation") as ledger:
+            result=check.audit_modules(None,NOW,DAY,True,budget=lambda day:w.shared_budget([run()],1,day,NOW,ENV))
+            self.assertEqual(send.call_count,2)
+            ledger.assert_called_once_with(True)
+            for module in ("final","daily"):
+                workflow,key,_=recovery.ROUTES[module]
+                send.assert_any_call(w.REPO,workflow,{key:DAY,"recovery_attempt":"1"})
+                self.assertEqual(result[module]["status"],"UNVERIFIED")
+                self.assertEqual(result[module]["recovery"]["observation"],"DISPATCH_NOT_OBSERVED")
+
     def test_no_cron_external_only(self):
         self.assertTrue(w.shared_budget([run()], 1, DAY, NOW, ENV))
         sender = MagicMock()
