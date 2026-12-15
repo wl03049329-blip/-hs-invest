@@ -159,7 +159,17 @@ assert "--scheduled-once" in workflow
 assert "timeout-minutes: 20" in workflow
 assert "group: hs-live-intraday-slot-v4" in workflow
 assert "cancel-in-progress: false" in workflow
-assert "needs: intraday" in workflow and "if: ${{ always() }}" in workflow
+# Independent writers must remain runnable after an intraday failure.
+eod, rest = workflow.split("\n  eod:\n", 1)[1].split("\n  official_quote_cache:\n", 1)
+cache, publication = rest.split("\n  official_quote_publication:\n", 1)
+for job in (eod, cache):
+    assert "\n    needs:" not in job
+    assert "    if: github.ref == 'refs/heads/main'" in job
+    assert "cancel-in-progress: false" in job
+assert "group: hs-eod-core-history" in eod
+assert "group: hs-live-intraday-slot-v4" in cache
+assert "needs: official_quote_cache" in publication
+assert "needs.official_quote_cache.outputs.quote_commit != ''" in publication
 assert 'cron: "32 1,2,3,4,5 * * 1-5"' not in workflow
 
 print("PASS rolling scheduler, five-ETF validation, WAIT_NATIVE isolation, timestamp preservation and cache version regression")

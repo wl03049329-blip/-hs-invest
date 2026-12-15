@@ -177,7 +177,12 @@ workflow = (ROOT / ".github" / "workflows" / "update-market-quotes.yml").read_te
 for cron in ('cron: "*/5 1 * * 1-5"', 'cron: "*/5 2,3,4,5 * * 1-5"', 'cron: "0,5,10,15,20,30 6 * * 1-5"'):
     assert cron in workflow
 assert "hs-live-intraday-slot-v4" in workflow and "cancel-in-progress: false" in workflow
-assert "--scheduled-once" in workflow and "needs: intraday" in workflow and "if: ${{ always() }}" in workflow
+intraday, after = workflow.split("\n  intraday:\n", 1)[1].split("\n  eod:\n", 1)
+assert "python scripts/run_intraday_radar_session.py --scheduled-once" in intraday
+assert "continue-on-error: true" not in intraday
+assert "    if: inputs.target_date == ''" in intraday
+assert "    if: github.ref == 'refs/heads/main' && inputs.target_date == ''" in after
+assert "\n    needs:" not in after.split("\n  official_quote_cache:\n", 1)[0]
 assert "HS_INTRADAY_TRIGGER: ${{ github.event_name }}" in workflow
 
 # TEST 11: final 0/5 operational failure is a red workflow, but a manual
