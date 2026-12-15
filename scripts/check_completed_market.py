@@ -48,7 +48,8 @@ def inspect(expected, quotes, daily, scores):
                 daily_expected=daily.get("expected_completed_bar"),
                 daily_next_expected=daily.get("next_expected_trading_day"), reasons=reasons,
                 daily_calendar_shape_valid=next_day is None or isinstance(next_day, str) and bool(next_day),
-                daily_unverified={
+                daily_unverified={s: {"status":"MISSING", "reason":"SYMBOL_ABSENT"}
+                                  for s in SYMBOLS if s not in symbols} | {
                     symbol: {key: row.get(key) for key in ("status", "latest_verified_date", "provider", "reason")}
                     for symbol, row in symbols.items()
                     if row.get("status") != "CURRENT" or row.get("latest_verified_date") != expected

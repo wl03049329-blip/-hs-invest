@@ -105,9 +105,9 @@ jobs:
             }
             const issues=await github.paginate(github.rest.issues.listForRepo,{...context.repo,state:'open',per_page:100});
             const prior=issues.find(i=>!i.pull_request&&i.user?.login==='github-actions[bot]'&&i.body?.startsWith(marker+'\n'));
-            // Dates, run IDs and repair attempts are diagnostic context, not
-            // new incidents. Keep the failing market, bar status and root cause.
+            // Bind alerts to the completed session, not the audit wall clock.
             const incidentKey = r => JSON.stringify([
+              r.expected_completed_session,
               [...new Set(r.reasons)].sort(),
               Object.entries(r.daily_unverified || {}).sort(([a],[b])=>a.localeCompare(b)).map(([symbol,row])=>
                 [symbol,row.status??null,(row.reason||'').replace(/\b20\d\d-\d\d-\d\d\b/g,'<date>')])
@@ -118,13 +118,31 @@ jobs:
                 try { previous=JSON.parse(prior.body.slice(prior.body.indexOf('\n\n{')+2,prior.body.lastIndexOf('\nRun: '))); }
                 catch { /* An unrecognized prior report cannot suppress an alert. */ }
               }
-              if(previous?.healthy===false&&Array.isArray(previous.reasons)&&incidentKey(previous)===incidentKey(report)) {
+              const known=previous?.healthy===false&&Array.isArray(previous.reasons)&&
+                previous.reasons.every(reason=>typeof reason==='string')&&
+                Object.values(previous.daily_unverified || {}).every(row=>row && typeof row==='object' &&
+                  (row.reason==null || typeof row.reason==='string'));
+              if(known&&incidentKey(previous)===incidentKey(report)) {
                 core.notice('Known incomplete publication; existing issue unchanged.',{title:'Completed market publication: repeat'});
                 core.setOutput('disposition','duplicate');
               } else {
                 const body=marker+'\n公開行情尚未驗證完成；已保留最後有效資料。補救請求不代表完成。\n\n'+JSON.stringify(report,null,2)+'\nRun: '+context.runId;
                 if(prior) await github.rest.issues.update({...context.repo,issue_number:prior.number,body});
                 else await github.rest.issues.create({...context.repo,title:'Completed market publication requires attention',body});
+                // Record partial recovery so a subsequent relapse alerts again.
+                // Only a strict subset with unchanged remaining diagnostics qualifies.
+                const remaining=Object.keys(report.daily_unverified || {});
+                const oldRows=Object.entries(previous?.daily_unverified || {});
+                const reduced=oldRows.filter(([s])=>remaining.includes(s));
+                const fewerRows=remaining.length>0 && reduced.length<oldRows.length &&
+                  report.reasons.includes('daily:UNVERIFIED');
+                if(known && report.expected_completed_session && report.reasons.length &&
+                   report.reasons.every(reason=>previous.reasons.includes(reason)) &&
+                   (fewerRows || previous.reasons.some(reason=>!report.reasons.includes(reason))) &&
+                   incidentKey({...previous,reasons:report.reasons,daily_unverified:Object.fromEntries(reduced)})===incidentKey(report)) {
+                  core.notice('Partial recovery; remaining incident still open.');
+                  core.setOutput('disposition','duplicate');
+                }
               }
             } else if(prior) await github.rest.issues.update({...context.repo,issue_number:prior.number,state:'closed'});
             await core.summary.addCodeBlock(JSON.stringify(report,null,2),'json').write();
