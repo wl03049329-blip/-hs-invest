@@ -1,396 +1,8 @@
 {
   "schema_version": 1,
   "artifact": "intraday-core-snapshots-v1",
-  "generated_at": "2026-12-16T13:21:40.769554+08:00",
+  "generated_at": "2026-12-16T13:25:54.253188+08:00",
   "snapshots": [
-    {
-      "calculated_at": "2026-12-02T09:31:11.604979+08:00",
-      "captured_at": "2026-12-02T09:31:11.597424+08:00",
-      "contract": "HS_LIVE_INTRADAY_SLOT_V4",
-      "freshness": {
-        "market_as_of": "2026-12-02T09:31:11+08:00",
-        "status": "FRESH",
-        "trading_date": "2026-12-02"
-      },
-      "items": {
-        "0050": {
-          "calculated_at": "2026-12-02T09:31:11.604979+08:00",
-          "components": {
-            "crash": {
-              "state": "neutral",
-              "value": -4.31201550387598
-            },
-            "dd52": {
-              "state": "positive",
-              "value": -15.3087478559177
-            },
-            "weekly_j": {
-              "state": "neutral",
-              "value": 33.9528791856237
-            }
-          },
-          "core_factors": {
-            "crash": {
-              "contribution": 0,
-              "raw": -4.31201550387598,
-              "score": 0,
-              "weight": 15
-            },
-            "dd52": {
-              "contribution": 28.05,
-              "raw": -15.3087478559177,
-              "score": 51,
-              "weight": 55
-            },
-            "weeklyJ": {
-              "contribution": 5.7,
-              "raw": 33.9528791856237,
-              "score": 19,
-              "weight": 30
-            }
-          },
-          "cta": {
-            "detail": "維持基本投入，開始追蹤低檔條件。",
-            "headline": "回檔訊號出現"
-          },
-          "data_as_of": "2026-12-02T09:31:08+08:00",
-          "dd52": -15.3087478559177,
-          "delta_vs_previous_close": -1.78139534883721,
-          "delta_vs_previous_successful_intraday": null,
-          "display_score": 33,
-          "freshness": "FRESH",
-          "market_as_of": "2026-12-02T09:31:08+08:00",
-          "previous_close_rank": 4,
-          "previous_close_score": 35.5313953488372,
-          "previous_close_trading_date": "2026-12-01",
-          "previous_successful_intraday_rank": null,
-          "previous_successful_intraday_score": null,
-          "previous_successful_intraday_slot": null,
-          "price": 98.75,
-          "rank": 3,
-          "rank_delta_vs_previous_close": 1,
-          "rank_delta_vs_previous_successful_intraday": null,
-          "score": 33.75,
-          "score_version": "FINAL_CORE_WEIGHT_V1",
-          "slot": "09:31",
-          "stage": {
-            "key": "回檔訊號出現",
-            "label": "回檔訊號出現",
-            "recommendation": "維持基本投入，開始追蹤低檔條件。"
-          },
-          "status": "SUCCESS",
-          "symbol": "0050",
-          "tier": "回檔訊號出現",
-          "trading_date": "2026-12-02",
-          "weekly_j": 33.9528791856237
-        },
-        "00662": {
-          "calculated_at": "2026-12-02T09:31:11.604979+08:00",
-          "components": {
-            "crash": {
-              "state": "neutral",
-              "value": -4.17873396772858
-            },
-            "dd52": {
-              "state": "neutral",
-              "value": -9.31871574001566
-            },
-            "weekly_j": {
-              "state": "neutral",
-              "value": 25.4406857576826
-            }
-          },
-          "core_factors": {
-            "crash": {
-              "contribution": 0,
-              "raw": -4.17873396772858,
-              "score": 0,
-              "weight": 15
-            },
-            "dd52": {
-              "contribution": 17.05,
-              "raw": -9.31871574001566,
-              "score": 31,
-              "weight": 55
-            },
-            "weeklyJ": {
-              "contribution": 8.7,
-              "raw": 25.4406857576826,
-              "score": 29,
-              "weight": 30
-            }
-          },
-          "cta": {
-            "detail": "維持基本投入；尚未進入額外加碼區。",
-            "headline": "一般持有"
-          },
-          "data_as_of": "2026-12-02T09:31:02+08:00",
-          "dd52": -9.31871574001566,
-          "delta_vs_previous_close": -4.86747572815534,
-          "delta_vs_previous_successful_intraday": null,
-          "display_score": 25,
-          "freshness": "FRESH",
-          "market_as_of": "2026-12-02T09:31:02+08:00",
-          "previous_close_rank": 5,
-          "previous_close_score": 30.6174757281553,
-          "previous_close_trading_date": "2026-12-01",
-          "previous_successful_intraday_rank": null,
-          "previous_successful_intraday_score": null,
-          "previous_successful_intraday_slot": null,
-          "price": 23.16,
-          "rank": 5,
-          "rank_delta_vs_previous_close": 0,
-          "rank_delta_vs_previous_successful_intraday": null,
-          "score": 25.75,
-          "score_version": "FINAL_CORE_WEIGHT_V1",
-          "slot": "09:31",
-          "stage": {
-            "key": "一般持有",
-            "label": "一般持有",
-            "recommendation": "維持基本投入；尚未進入額外加碼區。"
-          },
-          "status": "SUCCESS",
-          "symbol": "00662",
-          "tier": "一般持有",
-          "trading_date": "2026-12-02",
-          "weekly_j": 25.4406857576826
-        },
-        "00757": {
-          "calculated_at": "2026-12-02T09:31:11.604979+08:00",
-          "components": {
-            "crash": {
-              "state": "neutral",
-              "value": -3.08370044052863
-            },
-            "dd52": {
-              "state": "positive",
-              "value": -11.1410299562437
-            },
-            "weekly_j": {
-              "state": "neutral",
-              "value": 21.9460043698468
-            }
-          },
-          "core_factors": {
-            "crash": {
-              "contribution": 0,
-              "raw": -3.08370044052863,
-              "score": 0,
-              "weight": 15
-            },
-            "dd52": {
-              "contribution": 20.35,
-              "raw": -11.1410299562437,
-              "score": 37,
-              "weight": 55
-            },
-            "weeklyJ": {
-              "contribution": 9.9,
-              "raw": 21.9460043698468,
-              "score": 33,
-              "weight": 30
-            }
-          },
-          "cta": {
-            "detail": "維持基本投入，開始追蹤低檔條件。",
-            "headline": "回檔訊號出現"
-          },
-          "data_as_of": "2026-12-02T09:30:40+08:00",
-          "dd52": -11.1410299562437,
-          "delta_vs_previous_close": -10.6,
-          "delta_vs_previous_successful_intraday": null,
-          "display_score": 30,
-          "freshness": "FRESH",
-          "market_as_of": "2026-12-02T09:30:40+08:00",
-          "previous_close_rank": 3,
-          "previous_close_score": 40.85,
-          "previous_close_trading_date": "2026-12-01",
-          "previous_successful_intraday_rank": null,
-          "previous_successful_intraday_score": null,
-          "previous_successful_intraday_slot": null,
-          "price": 132,
-          "rank": 4,
-          "rank_delta_vs_previous_close": -1,
-          "rank_delta_vs_previous_successful_intraday": null,
-          "score": 30.25,
-          "score_version": "FINAL_CORE_WEIGHT_V1",
-          "slot": "09:31",
-          "stage": {
-            "key": "回檔訊號出現",
-            "label": "回檔訊號出現",
-            "recommendation": "維持基本投入，開始追蹤低檔條件。"
-          },
-          "status": "SUCCESS",
-          "symbol": "00757",
-          "tier": "回檔訊號出現",
-          "trading_date": "2026-12-02",
-          "weekly_j": 21.9460043698468
-        },
-        "00830": {
-          "calculated_at": "2026-12-02T09:31:11.604979+08:00",
-          "components": {
-            "crash": {
-              "state": "positive",
-              "value": -6.8988173455979
-            },
-            "dd52": {
-              "state": "strong",
-              "value": -30.6751467710372
-            },
-            "weekly_j": {
-              "state": "positive",
-              "value": 15.4439837181628
-            }
-          },
-          "core_factors": {
-            "crash": {
-              "contribution": 1.13929040735874,
-              "raw": -6.8988173455979,
-              "score": 7.59526938239159,
-              "weight": 15
-            },
-            "dd52": {
-              "contribution": 55,
-              "raw": -30.6751467710372,
-              "score": 100,
-              "weight": 55
-            },
-            "weeklyJ": {
-              "contribution": 19.2,
-              "raw": 15.4439837181628,
-              "score": 64,
-              "weight": 30
-            }
-          },
-          "cta": {
-            "detail": "低檔條件明顯，可分批提高額外投入。",
-            "headline": "強力加碼訊號"
-          },
-          "data_as_of": "2026-12-02T09:29:59+08:00",
-          "dd52": -30.6751467710372,
-          "delta_vs_previous_close": -4.08102209264125,
-          "delta_vs_previous_successful_intraday": null,
-          "display_score": 75,
-          "freshness": "FRESH",
-          "market_as_of": "2026-12-02T09:29:59+08:00",
-          "previous_close_rank": 1,
-          "previous_close_score": 79.4203125,
-          "previous_close_trading_date": "2026-12-01",
-          "previous_successful_intraday_rank": null,
-          "previous_successful_intraday_score": null,
-          "previous_successful_intraday_slot": null,
-          "price": 70.85,
-          "rank": 1,
-          "rank_delta_vs_previous_close": 0,
-          "rank_delta_vs_previous_successful_intraday": null,
-          "score": 75.3392904073587,
-          "score_version": "FINAL_CORE_WEIGHT_V1",
-          "slot": "09:31",
-          "stage": {
-            "key": "強力加碼訊號",
-            "label": "強力加碼訊號",
-            "recommendation": "低檔條件明顯，可分批提高額外投入。"
-          },
-          "status": "SUCCESS",
-          "symbol": "00830",
-          "tier": "強力加碼訊號",
-          "trading_date": "2026-12-02",
-          "weekly_j": 15.4439837181628
-        },
-        "00935": {
-          "calculated_at": "2026-12-02T09:31:11.604979+08:00",
-          "components": {
-            "crash": {
-              "state": "neutral",
-              "value": -3.87536514118793
-            },
-            "dd52": {
-              "state": "strong",
-              "value": -22.5725490196078
-            },
-            "weekly_j": {
-              "state": "neutral",
-              "value": 29.8724137246953
-            }
-          },
-          "core_factors": {
-            "crash": {
-              "contribution": 0,
-              "raw": -3.87536514118793,
-              "score": 0,
-              "weight": 15
-            },
-            "dd52": {
-              "contribution": 41.25,
-              "raw": -22.5725490196078,
-              "score": 75,
-              "weight": 55
-            },
-            "weeklyJ": {
-              "contribution": 6.9,
-              "raw": 29.8724137246953,
-              "score": 23,
-              "weight": 30
-            }
-          },
-          "cta": {
-            "detail": "只適合小額試探，等待條件進一步改善。",
-            "headline": "試探加碼"
-          },
-          "data_as_of": "2026-12-02T09:31:11+08:00",
-          "dd52": -22.5725490196078,
-          "delta_vs_previous_close": -1.7,
-          "delta_vs_previous_successful_intraday": null,
-          "display_score": 48,
-          "freshness": "FRESH",
-          "market_as_of": "2026-12-02T09:31:11+08:00",
-          "previous_close_rank": 2,
-          "previous_close_score": 49.85,
-          "previous_close_trading_date": "2026-12-01",
-          "previous_successful_intraday_rank": null,
-          "previous_successful_intraday_score": null,
-          "previous_successful_intraday_slot": null,
-          "price": 49.36,
-          "rank": 2,
-          "rank_delta_vs_previous_close": 0,
-          "rank_delta_vs_previous_successful_intraday": null,
-          "score": 48.15,
-          "score_version": "FINAL_CORE_WEIGHT_V1",
-          "slot": "09:31",
-          "stage": {
-            "key": "試探加碼",
-            "label": "試探加碼",
-            "recommendation": "只適合小額試探，等待條件進一步改善。"
-          },
-          "status": "SUCCESS",
-          "symbol": "00935",
-          "tier": "試探加碼",
-          "trading_date": "2026-12-02",
-          "weekly_j": 29.8724137246953
-        }
-      },
-      "market_as_of": "2026-12-02T09:31:11+08:00",
-      "schema_version": 1,
-      "score_version": "FINAL_CORE_WEIGHT_V1",
-      "slot": "09:31",
-      "snapshot_type": "INTRADAY_CORE",
-      "source": {
-        "input_fingerprint": "cb6e89f6cacc9d53d458e6d106b9f5ad9a793a2b59af7f74d5b237b0bee01b58",
-        "provider": "TWSE_MIS",
-        "required_symbols": "5/5",
-        "trigger_source": "RAILWAY_PRIMARY",
-        "quote_sources": {
-          "0050": "FUGLE_LAST_TRADE",
-          "00662": "FUGLE_LAST_TRADE",
-          "00757": "FUGLE_LAST_TRADE",
-          "00830": "MIS_Z",
-          "00935": "FUGLE_LAST_TRADE"
-        }
-      },
-      "source_completeness": "5/5",
-      "status": "SUCCESS",
-      "trading_date": "2026-12-02"
-    },
     {
       "calculated_at": "2026-12-02T09:35:39.451460+08:00",
       "captured_at": "2026-12-02T09:35:39.441505+08:00",
@@ -193995,6 +193607,394 @@
           "0050": "FUGLE_LAST_TRADE",
           "00662": "FUGLE_LAST_TRADE",
           "00757": "MIS_Z",
+          "00830": "FUGLE_LAST_TRADE",
+          "00935": "FUGLE_LAST_TRADE"
+        }
+      },
+      "source_completeness": "5/5",
+      "status": "SUCCESS",
+      "trading_date": "2026-12-16"
+    },
+    {
+      "calculated_at": "2026-12-16T13:25:54.253188+08:00",
+      "captured_at": "2026-12-16T13:25:54.246000+08:00",
+      "contract": "HS_LIVE_INTRADAY_SLOT_V4",
+      "freshness": {
+        "market_as_of": "2026-12-16T13:24:59+08:00",
+        "status": "FRESH",
+        "trading_date": "2026-12-16"
+      },
+      "items": {
+        "0050": {
+          "calculated_at": "2026-12-16T13:25:54.253188+08:00",
+          "components": {
+            "crash": {
+              "state": "strong",
+              "value": -12.9536290322581
+            },
+            "dd52": {
+              "state": "strong",
+              "value": -25.9433962264151
+            },
+            "weekly_j": {
+              "state": "positive",
+              "value": 6.78458682291953
+            }
+          },
+          "core_factors": {
+            "crash": {
+              "contribution": 4.77217741935484,
+              "raw": -12.9536290322581,
+              "score": 31.8145161290323,
+              "weight": 15
+            },
+            "dd52": {
+              "contribution": 47.3,
+              "raw": -25.9433962264151,
+              "score": 86,
+              "weight": 55
+            },
+            "weeklyJ": {
+              "contribution": 24.6,
+              "raw": 6.78458682291953,
+              "score": 82,
+              "weight": 30
+            }
+          },
+          "cta": {
+            "detail": "低檔條件明顯，可分批提高額外投入。",
+            "headline": "強力加碼訊號"
+          },
+          "data_as_of": "2026-12-16T13:24:09+08:00",
+          "dd52": -25.9433962264151,
+          "delta_vs_previous_close": -6.91653225806451,
+          "delta_vs_previous_successful_intraday": null,
+          "display_score": 76,
+          "freshness": "FRESH",
+          "market_as_of": "2026-12-16T13:24:09+08:00",
+          "previous_close_rank": 2,
+          "previous_close_score": 83.5887096774194,
+          "previous_close_trading_date": "2026-12-15",
+          "previous_successful_intraday_rank": null,
+          "previous_successful_intraday_score": null,
+          "previous_successful_intraday_slot": null,
+          "price": 86.35,
+          "rank": 3,
+          "rank_delta_vs_previous_close": -1,
+          "rank_delta_vs_previous_successful_intraday": null,
+          "score": 76.6721774193549,
+          "score_version": "FINAL_CORE_WEIGHT_V1",
+          "slot": "13:25",
+          "stage": {
+            "key": "強力加碼訊號",
+            "label": "強力加碼訊號",
+            "recommendation": "低檔條件明顯，可分批提高額外投入。"
+          },
+          "status": "SUCCESS",
+          "symbol": "0050",
+          "tier": "強力加碼訊號",
+          "trading_date": "2026-12-16",
+          "weekly_j": 6.78458682291953
+        },
+        "00662": {
+          "calculated_at": "2026-12-16T13:25:54.253188+08:00",
+          "components": {
+            "crash": {
+              "state": "neutral",
+              "value": -4.86021505376344
+            },
+            "dd52": {
+              "state": "positive",
+              "value": -13.3907595927956
+            },
+            "weekly_j": {
+              "state": "positive",
+              "value": 10.3683572494948
+            }
+          },
+          "core_factors": {
+            "crash": {
+              "contribution": 0,
+              "raw": -4.86021505376344,
+              "score": 0,
+              "weight": 15
+            },
+            "dd52": {
+              "contribution": 24.75,
+              "raw": -13.3907595927956,
+              "score": 45,
+              "weight": 55
+            },
+            "weeklyJ": {
+              "contribution": 22.2,
+              "raw": 10.3683572494948,
+              "score": 74,
+              "weight": 30
+            }
+          },
+          "cta": {
+            "detail": "只適合小額試探，等待條件進一步改善。",
+            "headline": "試探加碼"
+          },
+          "data_as_of": "2026-12-16T13:24:22+08:00",
+          "dd52": -13.3907595927956,
+          "delta_vs_previous_close": 1.45,
+          "delta_vs_previous_successful_intraday": null,
+          "display_score": 46,
+          "freshness": "FRESH",
+          "market_as_of": "2026-12-16T13:24:22+08:00",
+          "previous_close_rank": 4,
+          "previous_close_score": 45.5,
+          "previous_close_trading_date": "2026-12-15",
+          "previous_successful_intraday_rank": null,
+          "previous_successful_intraday_score": null,
+          "previous_successful_intraday_slot": null,
+          "price": 22.12,
+          "rank": 4,
+          "rank_delta_vs_previous_close": 0,
+          "rank_delta_vs_previous_successful_intraday": null,
+          "score": 46.95,
+          "score_version": "FINAL_CORE_WEIGHT_V1",
+          "slot": "13:25",
+          "stage": {
+            "key": "試探加碼",
+            "label": "試探加碼",
+            "recommendation": "只適合小額試探，等待條件進一步改善。"
+          },
+          "status": "SUCCESS",
+          "symbol": "00662",
+          "tier": "試探加碼",
+          "trading_date": "2026-12-16",
+          "weekly_j": 10.3683572494948
+        },
+        "00757": {
+          "calculated_at": "2026-12-16T13:25:54.253188+08:00",
+          "components": {
+            "crash": {
+              "state": "neutral",
+              "value": -3.40909090909091
+            },
+            "dd52": {
+              "state": "positive",
+              "value": -14.1703130259172
+            },
+            "weekly_j": {
+              "state": "positive",
+              "value": 19.9828221277184
+            }
+          },
+          "core_factors": {
+            "crash": {
+              "contribution": 0,
+              "raw": -3.40909090909091,
+              "score": 0,
+              "weight": 15
+            },
+            "dd52": {
+              "contribution": 25.85,
+              "raw": -14.1703130259172,
+              "score": 47,
+              "weight": 55
+            },
+            "weeklyJ": {
+              "contribution": 16.5,
+              "raw": 19.9828221277184,
+              "score": 55,
+              "weight": 30
+            }
+          },
+          "cta": {
+            "detail": "先預留資金，尚未進入正式加碼區。",
+            "headline": "加碼條件浮現"
+          },
+          "data_as_of": "2026-12-16T13:24:59+08:00",
+          "dd52": -14.1703130259172,
+          "delta_vs_previous_close": 7.15,
+          "delta_vs_previous_successful_intraday": null,
+          "display_score": 42,
+          "freshness": "FRESH",
+          "market_as_of": "2026-12-16T13:24:59+08:00",
+          "previous_close_rank": 5,
+          "previous_close_score": 35.2,
+          "previous_close_trading_date": "2026-12-15",
+          "previous_successful_intraday_rank": null,
+          "previous_successful_intraday_score": null,
+          "previous_successful_intraday_slot": null,
+          "price": 127.5,
+          "rank": 5,
+          "rank_delta_vs_previous_close": 0,
+          "rank_delta_vs_previous_successful_intraday": null,
+          "score": 42.35,
+          "score_version": "FINAL_CORE_WEIGHT_V1",
+          "slot": "13:25",
+          "stage": {
+            "key": "加碼條件浮現",
+            "label": "加碼條件浮現",
+            "recommendation": "先預留資金，尚未進入正式加碼區。"
+          },
+          "status": "SUCCESS",
+          "symbol": "00757",
+          "tier": "加碼條件浮現",
+          "trading_date": "2026-12-16",
+          "weekly_j": 19.9828221277184
+        },
+        "00830": {
+          "calculated_at": "2026-12-16T13:25:54.253188+08:00",
+          "components": {
+            "crash": {
+              "state": "positive",
+              "value": -6.32911392405063
+            },
+            "dd52": {
+              "state": "strong",
+              "value": -34.8336594911937
+            },
+            "weekly_j": {
+              "state": "positive",
+              "value": 12.8957895855698
+            }
+          },
+          "core_factors": {
+            "crash": {
+              "contribution": 0.79746835443038,
+              "raw": -6.32911392405063,
+              "score": 5.31645569620253,
+              "weight": 15
+            },
+            "dd52": {
+              "contribution": 55,
+              "raw": -34.8336594911937,
+              "score": 100,
+              "weight": 55
+            },
+            "weeklyJ": {
+              "contribution": 21.6,
+              "raw": 12.8957895855698,
+              "score": 72,
+              "weight": 30
+            }
+          },
+          "cta": {
+            "detail": "低檔條件明顯，可分批提高額外投入。",
+            "headline": "強力加碼訊號"
+          },
+          "data_as_of": "2026-12-16T13:24:59+08:00",
+          "dd52": -34.8336594911937,
+          "delta_vs_previous_close": -3.58161114347756,
+          "delta_vs_previous_successful_intraday": null,
+          "display_score": 77,
+          "freshness": "FRESH",
+          "market_as_of": "2026-12-16T13:24:59+08:00",
+          "previous_close_rank": 3,
+          "previous_close_score": 80.9790794979079,
+          "previous_close_trading_date": "2026-12-15",
+          "previous_successful_intraday_rank": null,
+          "previous_successful_intraday_score": null,
+          "previous_successful_intraday_slot": null,
+          "price": 66.6,
+          "rank": 2,
+          "rank_delta_vs_previous_close": 1,
+          "rank_delta_vs_previous_successful_intraday": null,
+          "score": 77.3974683544304,
+          "score_version": "FINAL_CORE_WEIGHT_V1",
+          "slot": "13:25",
+          "stage": {
+            "key": "強力加碼訊號",
+            "label": "強力加碼訊號",
+            "recommendation": "低檔條件明顯，可分批提高額外投入。"
+          },
+          "status": "SUCCESS",
+          "symbol": "00830",
+          "tier": "強力加碼訊號",
+          "trading_date": "2026-12-16",
+          "weekly_j": 12.8957895855698
+        },
+        "00935": {
+          "calculated_at": "2026-12-16T13:25:54.253188+08:00",
+          "components": {
+            "crash": {
+              "state": "strong",
+              "value": -14.7200966572694
+            },
+            "dd52": {
+              "state": "strong",
+              "value": -33.5686274509804
+            },
+            "weekly_j": {
+              "state": "positive",
+              "value": 11.3859248859338
+            }
+          },
+          "core_factors": {
+            "crash": {
+              "contribution": 5.83205799436165,
+              "raw": -14.7200966572694,
+              "score": 38.8803866290777,
+              "weight": 15
+            },
+            "dd52": {
+              "contribution": 55,
+              "raw": -33.5686274509804,
+              "score": 100,
+              "weight": 55
+            },
+            "weeklyJ": {
+              "contribution": 21.6,
+              "raw": 11.3859248859338,
+              "score": 72,
+              "weight": 30
+            }
+          },
+          "cta": {
+            "detail": "可依資金規劃增加額外批次，仍保留後續資金。",
+            "headline": "重大加碼機會"
+          },
+          "data_as_of": "2026-12-16T13:24:59+08:00",
+          "dd52": -33.5686274509804,
+          "delta_vs_previous_close": -5.62774869109948,
+          "delta_vs_previous_successful_intraday": null,
+          "display_score": 82,
+          "freshness": "FRESH",
+          "market_as_of": "2026-12-16T13:24:59+08:00",
+          "previous_close_rank": 1,
+          "previous_close_score": 88.0598066854611,
+          "previous_close_trading_date": "2026-12-15",
+          "previous_successful_intraday_rank": null,
+          "previous_successful_intraday_score": null,
+          "previous_successful_intraday_slot": null,
+          "price": 42.35,
+          "rank": 1,
+          "rank_delta_vs_previous_close": 0,
+          "rank_delta_vs_previous_successful_intraday": null,
+          "score": 82.4320579943617,
+          "score_version": "FINAL_CORE_WEIGHT_V1",
+          "slot": "13:25",
+          "stage": {
+            "key": "重大加碼機會",
+            "label": "重大加碼機會",
+            "recommendation": "可依資金規劃增加額外批次，仍保留後續資金。"
+          },
+          "status": "SUCCESS",
+          "symbol": "00935",
+          "tier": "重大加碼機會",
+          "trading_date": "2026-12-16",
+          "weekly_j": 11.3859248859338
+        }
+      },
+      "market_as_of": "2026-12-16T13:24:59+08:00",
+      "schema_version": 1,
+      "score_version": "FINAL_CORE_WEIGHT_V1",
+      "slot": "13:25",
+      "snapshot_type": "INTRADAY_CORE",
+      "source": {
+        "input_fingerprint": "dc24cf57ff214d92e0c771207768844cb464fa7002b6b7eba583a37b7a1a4cfc",
+        "provider": "TWSE_MIS",
+        "required_symbols": "5/5",
+        "trigger_source": "RAILWAY_PRIMARY",
+        "quote_sources": {
+          "0050": "MIS_Z",
+          "00662": "FUGLE_LAST_TRADE",
+          "00757": "FUGLE_LAST_TRADE",
           "00830": "FUGLE_LAST_TRADE",
           "00935": "FUGLE_LAST_TRADE"
         }
