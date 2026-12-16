@@ -1,26 +1,26 @@
 {
   "version": 2,
-  "updated_at": "2026-12-16T09:27:24.150148+08:00",
+  "updated_at": "2026-12-16T01:33:48.685387Z",
   "source_dates": {
-    "TWSE": "2026-12-15",
+    "TWSE": "2026-12-16",
     "TPEx": "2026-12-15"
   },
   "source_status": {
-    "TWSE": "official_closing_data_daily_report",
+    "TWSE": "official_closing_data",
     "TPEx": "official_closing_data",
-    "RAILWAY_PRIMARY": "ok"
+    "TWSE_MIS": "cached_after_error: TWSE_MIS_INITIAL_TIMEOUT batch=1/7 elapsed=20.97s"
   },
-  "official_last_checked_at": "2026-12-15T20:55:52.567854Z",
+  "official_last_checked_at": "2026-12-16T01:33:48.685387Z",
   "official_source_dates": {
     "TWSE": "2026-12-15",
     "TPEx": "2026-12-15"
   },
   "official_last_success_at": {
-    "TWSE": "2026-12-15T20:55:52.567854Z",
-    "TPEx": "2026-12-15T20:55:52.567854Z"
+    "TWSE": "2026-12-16T01:33:48.685387Z",
+    "TPEx": "2026-12-16T01:33:48.685387Z"
   },
   "item_count": 2434,
-  "github_fallback_last_run": "2026-12-15T03:30:55.998718Z",
+  "github_fallback_last_run": "2026-12-16T01:34:14.227735Z",
   "github_fallback_gap_detected": false,
   "primary_trigger_source": "RAILWAY_PRIMARY",
   "last_primary_tick_at": "2026-12-16T09:27:24.150148+08:00",
@@ -55,21 +55,38 @@
     }
   },
   "radar_refresh_attempt": {
-    "verified": true,
-    "status": "success",
+    "verified": false,
+    "status": "failed",
     "trading_date": "2026-12-16",
-    "slot": "09:27",
-    "captured_at": "2026-12-16T09:27:24.140340+08:00",
-    "verified_at": "2026-12-16T09:27:24.150148+08:00",
-    "market_as_of": "2026-12-16T09:27:22+08:00",
-    "completeness": "5/5",
-    "trigger_source": "RAILWAY_PRIMARY",
-    "quote_sources": {
-      "0050": "FUGLE_LAST_TRADE",
-      "00662": "MIS_Z",
-      "00757": "FUGLE_LAST_TRADE",
-      "00830": "FUGLE_LAST_TRADE",
-      "00935": "FUGLE_LAST_TRADE"
+    "slot": "09:33",
+    "attempted_at": "2026-12-16T01:34:14.227735Z",
+    "error": "TWSE_MIS_INITIAL_TIMEOUT batch=1/7 elapsed=20.97s",
+    "failure_class": "OPERATIONAL_SOURCE",
+    "trigger_source": "GITHUB_FALLBACK",
+    "required_symbol_diagnostics": {},
+    "slot_diagnostic": {
+      "schema_version": 3,
+      "contract": "HS_LIVE_INTRADAY_SLOT_V4",
+      "trading_date": "2026-12-16",
+      "classified_slot": "09:33",
+      "actual_run_time": "2026-12-16T01:34:14.227789Z",
+      "market_fetch": "FAIL",
+      "required_symbols": {
+        "0050": "NOT_REACHED",
+        "00662": "NOT_REACHED",
+        "00757": "NOT_REACHED",
+        "00830": "NOT_REACHED",
+        "00935": "NOT_REACHED"
+      },
+      "market_as_of": null,
+      "core_input": "NOT_RUN",
+      "score": "NOT_RUN",
+      "snapshot_append": "NOT_RUN",
+      "existing_slot_success": false,
+      "retry_number": null,
+      "failure_class": "OPERATIONAL_SOURCE",
+      "reason": "TWSE_MIS_INITIAL_TIMEOUT batch=1/7 elapsed=20.97s",
+      "source_attempts": {}
     }
   },
   "intraday_completeness": {
@@ -292401,5 +292418,97 @@
       }
     }
   },
-  "official_eod_snapshot": null
+  "official_eod_snapshot": {
+    "snapshot_type": "OFFICIAL_CLOSE_INPUT",
+    "date": "2026-12-16",
+    "observed_at": "2026-12-16T01:33:48.685387Z",
+    "source_status": "official_closing_data",
+    "items": {
+      "0050": {
+        "code": "0050",
+        "name": "0050",
+        "price": 82.55,
+        "previous_close": 85,
+        "date": "2026-12-16",
+        "market": "TWSE",
+        "quote_mode": "delayed",
+        "quote_time": "09:27:22",
+        "high": 84.15,
+        "low": 82.2,
+        "open": 84.1,
+        "price_field": "lastTrade.price",
+        "quote_source": "FUGLE_LAST_TRADE",
+        "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+        "volume": 71211000
+      },
+      "00662": {
+        "code": "00662",
+        "name": "富邦NASDAQ",
+        "price": 21.72,
+        "previous_close": 22.2,
+        "date": "2026-12-16",
+        "market": "TWSE",
+        "quote_mode": "delayed",
+        "quote_time": "09:26:04",
+        "high": 21.9,
+        "low": 21.72,
+        "open": 21.9,
+        "price_field": "z",
+        "quote_source": "MIS_Z",
+        "source": "https://mis.twse.com.tw/stock/api/getStockInfo.jsp",
+        "volume": 1783000
+      },
+      "00757": {
+        "code": "00757",
+        "name": "00757",
+        "price": 125.15,
+        "previous_close": 128,
+        "date": "2026-12-16",
+        "market": "TWSE",
+        "quote_mode": "delayed",
+        "quote_time": "09:26:52",
+        "high": 125.75,
+        "low": 125.05,
+        "open": 125.75,
+        "price_field": "lastTrade.price",
+        "quote_source": "FUGLE_LAST_TRADE",
+        "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+        "volume": 126000
+      },
+      "00830": {
+        "code": "00830",
+        "name": "00830",
+        "price": 64.25,
+        "previous_close": 65.75,
+        "date": "2026-12-16",
+        "market": "TWSE",
+        "quote_mode": "delayed",
+        "quote_time": "09:27:13",
+        "high": 64.5,
+        "low": 64.1,
+        "open": 64.5,
+        "price_field": "lastTrade.price",
+        "quote_source": "FUGLE_LAST_TRADE",
+        "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+        "volume": 1258000
+      },
+      "00935": {
+        "code": "00935",
+        "name": "00935",
+        "price": 39.15,
+        "previous_close": 40.92,
+        "date": "2026-12-16",
+        "market": "TWSE",
+        "quote_mode": "delayed",
+        "quote_time": "09:27:18",
+        "high": 40.26,
+        "low": 38.9,
+        "open": 40.25,
+        "price_field": "lastTrade.price",
+        "quote_source": "FUGLE_LAST_TRADE",
+        "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+        "volume": 2987000
+      }
+    }
+  }
 }
