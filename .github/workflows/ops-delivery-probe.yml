@@ -1,0 +1,24 @@
+name: One-time HS owner delivery verification
+on:
+  pull_request:
+    types: [opened]
+    branches: [main]
+    paths: ['.github/workflows/ops-delivery-probe.yml']
+permissions: {}
+jobs:
+  probe:
+    if: >-
+      github.repository == 'wl03049329-blip/-hs-invest' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor == 'wl03049329-blip' && github.run_attempt == '1' &&
+      github.head_ref == 'fix/ops-alert-noise-1217' && github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: One test mention on this draft only, without checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="@wl03049329-blip HS-OPS-1217-PROBE-$GITHUB_RUN_ID 通知收件測試，非故障、非投資訊號。只需確認是否收到這封 GitHub 提及郵件。" --jq .html_url
