@@ -56,6 +56,39 @@ test("unknown, corrupted or wrong-lane tracker cannot authorize delivery",async(
   }
   assert.deepEqual(f.comments,[]);
 });
+test("serialized overlapping runs reload durable state; different modules batch; partial recovery",async()=>{
+  const f=fixture(),both=eod();
+  Object.assign(both.modules.final,{status:"UNVERIFIED",recovery:{status:"RECOVERY_LIMIT"}});
+  await f.send(both);
+  // Both callbacks arrive together; model Actions' static non-cancelling group.
+  let tail=Promise.resolve();
+  const enqueue=id=>tail=tail.then(()=>f.send(both,11,id));
+  await Promise.all([enqueue(2),enqueue(3)]);
+  assert.equal(f.comments.length,1);
+  assert.match(f.comments[0],/C4 收盤/);assert.match(f.comments[0],/ETF 日線/);
+  const restarted=fixture();restarted.i.body=f.i.body;
+  await restarted.send(eod(),12);
+  assert.equal(restarted.comments.length,1);assert.match(restarted.comments[0],/恢復.*C4 收盤/);
+  assert.doesNotMatch(restarted.comments[0],/ETF 日線/);
+  await restarted.send(both,13);await restarted.send(both,30);
+  assert.equal(restarted.comments.length,1);
+});
+test("no alert for isolated timeout, no false recovery on unknown publication or off session",async()=>{
+  const f=fixture("live");
+  await f.send(live(["HEALTH_ENDPOINT_UNAVAILABLE"]));assert.equal(f.comments.length,0);
+  await f.send(live(["SCHEDULER_STOPPED","NO_VALID_SNAPSHOT_OVER_600S"]),1);
+  await f.send({...live([]),market_check:"OFF_SESSION"},2);
+  await f.send({...live([]),publication_verification:"UNVERIFIED"},3);
+  await f.send(live(["NO_VALID_SNAPSHOT_OVER_600S"]),4);
+  await f.send(live(["NO_VALID_SNAPSHOT_OVER_600S"]),16);
+  assert.equal(f.comments.length,1);
+  await f.send(live([]),17);assert.equal(f.comments.length,2);
+});
+test("tracker unavailable fails visibly, never posts without persisted reservation",async()=>{
+  const f=fixture("live");f.i.state="closed";
+  await assert.rejects(f.send(live(["SCHEDULER_STOPPED","NO_VALID_SNAPSHOT_OVER_600S"])));
+  assert.deepEqual(f.comments,[]);
+});
 test("public readback lag resolves silently; no rollup of unrelated failures",async()=>{
   const f=fixture();await f.send(eod("COMMITTED_NOT_PUBLISHED"));await f.send(eod("PUBLISHED_VERIFIED"),6);
   assert.deepEqual(f.comments,[]);

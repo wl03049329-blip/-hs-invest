@@ -65,6 +65,7 @@ function plan(lane,rows,events,now,run){
       }
       continue;
     }
+    if(e.key.endsWith("/live/STALE")&&next[e.key.replace(/STALE$/,"STOPPED")]?.active)continue;
     const v=next[e.key]??={};
     if(v.pending)continue;
     if(!v.active)Object.assign(v,{active:true,first:now,run});
@@ -105,7 +106,15 @@ async function route({github,context,core,lane,report,issue,now=Date.now()}){
   await write();
   if(!messages.length)return;
   assert.deepEqual(await read(),next);
-  const body="@"+owner+" HS 維運（非交易訊號）\n"+messages.join("\n")+"\nhttps://github.com/"+owner+"/-hs-invest/actions/runs/"+run;
+  const labels={daily:"ETF 日線",final:"C4 收盤","portfolio-twse":"上市持股報價",
+    "portfolio-tpex":"上櫃持股報價","00631l":"00631L 歸檔",futures:"期貨籌碼",live:"盤中行情"};
+  const reasons={STALE:"超過有效時間",STOPPED:"排程停止且無有效快照",
+    UNVERIFIED:"到期後仍無法核實",COMMITTED_NOT_PUBLISHED:"已提交但公開站尚未核實"};
+  const lines=messages.map(msg=>{
+    const [level,key]=msg.split(" "),[date,name,reason]=key.split("/");
+    return [level,date,labels[name],level==="恢復"?"公開資料已核實":reasons[reason]].join(" ｜ ");
+  });
+  const body="@"+owner+" HS 維運（非交易訊號）\n"+lines.join("\n")+"\nhttps://github.com/"+owner+"/-hs-invest/actions/runs/"+run;
   const {data}=await api.createComment({...params,body,request:{retries:0}});
   assert(Number.isSafeInteger(data.id)&&data.id>0&&data.body===body);
   for(const msg of messages){
