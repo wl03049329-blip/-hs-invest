@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-16T12:11:10.617315+08:00",
+  "updated_at": "2026-12-16T12:16:02.196305+08:00",
   "source_dates": {
     "TWSE": "2026-12-16",
     "TPEx": "2026-12-16"
@@ -24,8 +24,8 @@
   "github_fallback_last_run": "2026-12-16T03:54:17.934527Z",
   "github_fallback_gap_detected": false,
   "primary_trigger_source": "RAILWAY_PRIMARY",
-  "last_primary_tick_at": "2026-12-16T12:11:10.617315+08:00",
-  "last_successful_live_snapshot_at": "2026-12-16T12:11:10.617315+08:00",
+  "last_primary_tick_at": "2026-12-16T12:16:02.196305+08:00",
+  "last_successful_live_snapshot_at": "2026-12-16T12:16:02.196305+08:00",
   "latest_trading_date": "2026-12-16",
   "live_completeness": "5/5",
   "required_symbols_status": {
@@ -41,15 +41,15 @@
     "verified": true,
     "status": "success",
     "trading_date": "2026-12-16",
-    "slot": "12:11",
-    "captured_at": "2026-12-16T12:11:10.608935+08:00",
-    "verified_at": "2026-12-16T12:11:10.617315+08:00",
-    "market_as_of": "2026-12-16T12:11:09+08:00",
+    "slot": "12:16",
+    "captured_at": "2026-12-16T12:16:02.188710+08:00",
+    "verified_at": "2026-12-16T12:16:02.196305+08:00",
+    "market_as_of": "2026-12-16T12:16:00+08:00",
     "completeness": "5/5",
     "trigger_source": "RAILWAY_PRIMARY",
     "quote_sources": {
       "0050": "FUGLE_LAST_TRADE",
-      "00662": "MIS_Z",
+      "00662": "FUGLE_LAST_TRADE",
       "00757": "FUGLE_LAST_TRADE",
       "00830": "FUGLE_LAST_TRADE",
       "00935": "FUGLE_LAST_TRADE"
@@ -59,15 +59,15 @@
     "verified": true,
     "status": "success",
     "trading_date": "2026-12-16",
-    "slot": "12:11",
-    "captured_at": "2026-12-16T12:11:10.608935+08:00",
-    "verified_at": "2026-12-16T12:11:10.617315+08:00",
-    "market_as_of": "2026-12-16T12:11:09+08:00",
+    "slot": "12:16",
+    "captured_at": "2026-12-16T12:16:02.188710+08:00",
+    "verified_at": "2026-12-16T12:16:02.196305+08:00",
+    "market_as_of": "2026-12-16T12:16:00+08:00",
     "completeness": "5/5",
     "trigger_source": "RAILWAY_PRIMARY",
     "quote_sources": {
       "0050": "FUGLE_LAST_TRADE",
-      "00662": "MIS_Z",
+      "00662": "FUGLE_LAST_TRADE",
       "00757": "FUGLE_LAST_TRADE",
       "00830": "FUGLE_LAST_TRADE",
       "00935": "FUGLE_LAST_TRADE"
@@ -241,10 +241,10 @@
   },
   "intraday_snapshot_meta": {
     "current_market_date": "2026-12-16",
-    "current_slot": "12:11",
-    "previous_successful_slot": "12:01",
-    "last_successful_snapshot": "2026-12-16_1211",
-    "snapshot_calculated_at": "2026-12-16T12:11:10.617315+08:00",
+    "current_slot": "12:16",
+    "previous_successful_slot": "12:11",
+    "last_successful_snapshot": "2026-12-16_1216",
+    "snapshot_calculated_at": "2026-12-16T12:16:02.196305+08:00",
     "trigger_source": "RAILWAY_PRIMARY"
   },
   "intraday_quote_snapshots": {
@@ -293416,6 +293416,108 @@
       "quote_sources": {
         "0050": "FUGLE_LAST_TRADE",
         "00662": "MIS_Z",
+        "00757": "FUGLE_LAST_TRADE",
+        "00830": "FUGLE_LAST_TRADE",
+        "00935": "FUGLE_LAST_TRADE"
+      }
+    },
+    "2026-12-16_1216": {
+      "contract": "HS_LIVE_INTRADAY_SLOT_V4",
+      "market_date": "2026-12-16",
+      "slot": "12:16",
+      "status": "SUCCESS",
+      "captured_at": "2026-12-16T12:16:02.188710+08:00",
+      "calculated_at": "2026-12-16T12:16:02.196305+08:00",
+      "market_as_of": "2026-12-16T12:16:00+08:00",
+      "items": {
+        "0050": {
+          "code": "0050",
+          "date": "2026-12-16",
+          "high": 86.4,
+          "low": 82.05,
+          "market": "TWSE",
+          "name": "0050",
+          "open": 84.1,
+          "previous_close": 85,
+          "price": 85.85,
+          "price_field": "lastTrade.price",
+          "quote_source": "FUGLE_LAST_TRADE",
+          "quote_time": "12:16:00",
+          "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+          "volume": 219612000
+        },
+        "00662": {
+          "code": "00662",
+          "date": "2026-12-16",
+          "high": 22.09,
+          "low": 21.7,
+          "market": "TWSE",
+          "name": "00662",
+          "open": 21.9,
+          "previous_close": 22.2,
+          "price": 22.06,
+          "price_field": "lastTrade.price",
+          "quote_source": "FUGLE_LAST_TRADE",
+          "quote_time": "12:15:51",
+          "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+          "volume": 9552000
+        },
+        "00757": {
+          "code": "00757",
+          "date": "2026-12-16",
+          "high": 127.35,
+          "low": 124.95,
+          "market": "TWSE",
+          "name": "00757",
+          "open": 125.75,
+          "previous_close": 128,
+          "price": 127.2,
+          "price_field": "lastTrade.price",
+          "quote_source": "FUGLE_LAST_TRADE",
+          "quote_time": "12:15:20",
+          "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+          "volume": 513000
+        },
+        "00830": {
+          "code": "00830",
+          "date": "2026-12-16",
+          "high": 66.45,
+          "low": 64.05,
+          "market": "TWSE",
+          "name": "00830",
+          "open": 64.5,
+          "previous_close": 65.75,
+          "price": 66.1,
+          "price_field": "lastTrade.price",
+          "quote_source": "FUGLE_LAST_TRADE",
+          "quote_time": "12:15:20",
+          "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+          "volume": 4891000
+        },
+        "00935": {
+          "code": "00935",
+          "date": "2026-12-16",
+          "high": 42.5,
+          "low": 38.9,
+          "market": "TWSE",
+          "name": "00935",
+          "open": 40.25,
+          "previous_close": 40.92,
+          "price": 42.14,
+          "price_field": "lastTrade.price",
+          "quote_source": "FUGLE_LAST_TRADE",
+          "quote_time": "12:15:34",
+          "source": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote",
+          "volume": 13344000
+        }
+      },
+      "non_blocking_status": {
+        "009815": "WAIT_NATIVE"
+      },
+      "trigger_source": "RAILWAY_PRIMARY",
+      "quote_sources": {
+        "0050": "FUGLE_LAST_TRADE",
+        "00662": "FUGLE_LAST_TRADE",
         "00757": "FUGLE_LAST_TRADE",
         "00830": "FUGLE_LAST_TRADE",
         "00935": "FUGLE_LAST_TRADE"
