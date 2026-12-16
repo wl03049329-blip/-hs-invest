@@ -8,8 +8,8 @@
   "volume_unit": "SHARES",
   "verified": true,
   "requested_start": "2026-09-01",
-  "requested_end": "2026-12-15",
-  "fetched_at": "2026-12-15T17:06:12.551178+00:00",
+  "requested_end": "2026-12-16",
+  "fetched_at": "2026-12-16T12:01:34.945836+00:00",
   "base_source_sha256": "7b94bf8e51b97c0069515474b0b4c4f588c87ea827591ea51638a881fa596ffb",
   "base_last_date": "2026-09-18",
   "overlap": {
@@ -531,38 +531,47 @@
       "min": 10.16,
       "close": 10.25,
       "Trading_Volume": 1711446
+    },
+    {
+      "date": "2026-12-16",
+      "stock_id": "009815",
+      "open": 10.12,
+      "max": 10.23,
+      "min": 10.01,
+      "close": 10.22,
+      "Trading_Volume": 1675669
     }
   ],
   "dividends": [],
   "action_coverage": {
     "start": "2026-09-01",
-    "end": "2026-12-15"
+    "end": "2026-12-16"
   },
   "action_checks": [
     {
       "source": "exDailyQ",
       "matches": [],
-      "sha256": "d7baf46207b6355ef687f51cba831bf22f72e28d69cce6fb3b6ba8b226489b09"
+      "sha256": "4a223073920c907445059e67871c20609ea62478da9560e387e1611a1351bf27"
     },
     {
       "source": "etfSplitRslt",
       "matches": [],
-      "sha256": "08b515fd43174762a4b1f53add7c77c9092c966733cb91ae0c1c79424388ab1d"
+      "sha256": "56dadebddeffad84d74e196a8bbd359dd8cf24e2d9dfec2e47a3a3a287f95f86"
     },
     {
       "source": "etfRvsRslt",
       "matches": [],
-      "sha256": "90013526c2739267b6e1fcaa411d7c16b4af30863ed08574141fdaaf6d7bf2ea"
+      "sha256": "74fd098619145cd6fde1dc58a59a84ecb1a0b05dca151adc8a738273941868ef"
     },
     {
       "source": "revivt",
       "matches": [],
-      "sha256": "e4f067ea37845b1efa30077bdd7d72ee74db1b89d468e8432de488041321a464"
+      "sha256": "c57fd0ae4867846f1bedff59c9423915e443ead602b61cacd3ac43dc1060f84e"
     },
     {
       "source": "pvChgRslt",
       "matches": [],
-      "sha256": "08b515fd43174762a4b1f53add7c77c9092c966733cb91ae0c1c79424388ab1d"
+      "sha256": "56dadebddeffad84d74e196a8bbd359dd8cf24e2d9dfec2e47a3a3a287f95f86"
     }
   ],
   "evidence": [
@@ -2380,14 +2389,54 @@
       "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F15&response=json",
       "fetched_at": "2026-12-15T17:06:12.551178+00:00",
       "sha256": "08b515fd43174762a4b1f53add7c77c9092c966733cb91ae0c1c79424388ab1d"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code=009815&date=2026%2F12%2F01&response=json",
+      "fetched_at": "2026-12-16T12:00:25.438723+00:00",
+      "sha256": "43b70c8bfad7f342032559a3c11baf33f7e0823fe3e1c680d4b77532ac191572"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026%2F12%2F16&response=json",
+      "fetched_at": "2026-12-16T12:01:03.667653+00:00",
+      "sha256": "42590844c3c85bd68e5617acc7d621605598130f679c1c1d94dac3a8167bedb4"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/indexInfo/inx?date=2026%2F12%2F01&response=json",
+      "fetched_at": "2026-12-16T12:00:13.768693+00:00",
+      "sha256": "1f5054687bfd351ddd94047bb0e775d8f9bcc57343f94a75c258a2c4139149c9"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=2026%2F09%2F01&endDate=2026%2F12%2F16&response=json",
+      "fetched_at": "2026-12-16T12:01:08.433902+00:00",
+      "sha256": "4a223073920c907445059e67871c20609ea62478da9560e387e1611a1351bf27"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/etfSplitRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F16&response=json",
+      "fetched_at": "2026-12-16T12:01:15.412388+00:00",
+      "sha256": "56dadebddeffad84d74e196a8bbd359dd8cf24e2d9dfec2e47a3a3a287f95f86"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/etfRvsRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F16&response=json",
+      "fetched_at": "2026-12-16T12:01:19.456491+00:00",
+      "sha256": "74fd098619145cd6fde1dc58a59a84ecb1a0b05dca151adc8a738273941868ef"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/revivt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F16&response=json",
+      "fetched_at": "2026-12-16T12:01:31.221076+00:00",
+      "sha256": "c57fd0ae4867846f1bedff59c9423915e443ead602b61cacd3ac43dc1060f84e"
+    },
+    {
+      "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate=2026%2F09%2F01&endDate=2026%2F12%2F16&response=json",
+      "fetched_at": "2026-12-16T12:01:34.945836+00:00",
+      "sha256": "56dadebddeffad84d74e196a8bbd359dd8cf24e2d9dfec2e47a3a3a287f95f86"
     }
   ],
   "calendar_completeness": "TPEX_INDEX_SESSIONS_VERIFIED",
-  "expected_session_count": 214,
+  "expected_session_count": 215,
   "volume_verification": "Exact dailyQuotes shares; monthly rounded lots independently cross-checked, never multiplied to fabricate exact shares",
   "incremental_verification": {
     "start": "2026-12-01",
-    "end": "2026-12-15",
+    "end": "2026-12-16",
     "sessions": [
       "2026-12-01",
       "2026-12-02",
@@ -2399,19 +2448,20 @@
       "2026-12-10",
       "2026-12-11",
       "2026-12-14",
-      "2026-12-15"
+      "2026-12-15",
+      "2026-12-16"
     ],
     "provider": "TPEx/dailyQuotes",
     "overlap_count": 1,
-    "parent_content_sha256": "7b8f6fa4a7b65909901e9a5f025a7de62445976ae095bf6e4b411ee9e1900365",
+    "parent_content_sha256": "f3421448ea725e74e87a26bfe5c8333f17d57d805cdd73d670a8094164070639",
     "corporate_actions": "VERIFIED",
     "calendar_evidence": [
       {
         "url": "https://www.tpex.org.tw/www/zh-tw/indexInfo/inx?date=2026%2F12%2F01&response=json",
-        "fetched_at": "2026-12-15T17:05:36.381686+00:00",
-        "sha256": "0c7904ef6877848921ea8540b1e93665f1f49a52f533a73ad2996a837debc964"
+        "fetched_at": "2026-12-16T12:00:13.768693+00:00",
+        "sha256": "1f5054687bfd351ddd94047bb0e775d8f9bcc57343f94a75c258a2c4139149c9"
       }
     ]
   },
-  "content_sha256": "f3421448ea725e74e87a26bfe5c8333f17d57d805cdd73d670a8094164070639"
+  "content_sha256": "fc481993a6987dc66815a68e4d10f0ea8919466289d4d7464d5a438aafbb65b9"
 }
