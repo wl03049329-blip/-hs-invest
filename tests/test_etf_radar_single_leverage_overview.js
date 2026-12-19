@@ -7,8 +7,9 @@ const vm=require("node:vm");
 const root=path.resolve(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const css=fs.readFileSync(path.join(root,"formal-black-gold.css"),"utf8");
-const section=html.slice(html.indexOf('<article class="panel radarOverviewPanel"><div class="radarOverviewTitle"><span>波段策略'),html.indexOf('id="radarSentimentShortcut"'));
+const section=html.slice(html.indexOf('<article class="panel radarOverviewPanel"><div class="radarOverviewTitle"><span>獨立觀察 · 不參與 C4 排名</span><h3>00631L 急跌機會雷達'),html.indexOf('id="radarSentimentShortcut"'));
 
+assert(section.length>0);
 assert.match(section,/id="radarOverviewSwing" class="radarSingleStrategy"/);
 assert.doesNotMatch(section,/role="tablist"|radarOverviewSwingTabs|data-swing-overview/);
 assert.doesNotMatch(html,/<details class="panel signalLegend">/);

@@ -62,3 +62,15 @@ const conflicting = structuredClone(payload);
 conflicting.quotes["0050"].price = 100.5;
 assert.throws(() => bridge.publish(conflicting, files), /fingerprint_mismatch|same_slot_conflicting/);
 console.log("RAILWAY ARTIFACT PUBLICATION P0: 5/5 PASS");
+
+assert.equal(scoreArtifact.snapshots[0].source.provider, "TWSE_MIS");
+const mixed = structuredClone(payload);
+mixed.quote_sources["0050"] = mixed.quotes["0050"].quote_source = "FUGLE_LAST_TRADE";
+assert.throws(() => bridge.publish(mixed, files), /source_evidence_mismatch/);
+Object.assign(mixed.quotes["0050"], {price_field:"lastTrade.price", source:"https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote"});
+assert.throws(() => bridge.publish(mixed, files), /same_slot_conflicting/);
+const second = Object.fromEntries(Object.entries(files).map(([k,v]) => [k, v+".synthetic"]));
+bridge.publish(mixed, second);
+assert.equal(JSON.parse(fs.readFileSync(second.scores)).snapshots[0].source.provider, "TWSE_MIS+FUGLE");
+mixed.quote_sources.extra="MIS_Z";
+assert.throws(() => bridge.publish(mixed, second), /invalid_source_set/);

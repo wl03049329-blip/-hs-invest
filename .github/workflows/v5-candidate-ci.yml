@@ -1,0 +1,40 @@
+name: HS V5 candidate verification
+on:
+  pull_request:
+    branches: [dev/v5-rc2-refinement, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.pull_request.head.repo.full_name == github.repository && ((github.base_ref == 'dev/v5-rc2-refinement' && github.head_ref == 'ci/v5-full-approved') || (github.base_ref == 'main' && github.head_ref == 'rc/v5-final-20261219'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Regression contracts and provider evidence
+        run: |
+          set -euo pipefail
+          for suite in etf_radar_overview_phase1 etf_radar_single_leverage_overview etf_radar_ui_phase1 final_eod_readiness hs3_onboarding hs_today_phase3 live_updates mobile_performance phase6b_production v61_market v6_integration railway_artifact_publication_p0 intraday_archive_retention; do
+            node "tests/test_$suite.js"
+          done
+          python3 -B tests/test_hs_live_reliability_v2.py
+          PYTHONPATH=. python3 -B tests/test_live_backend_bucket_retry.py
+      - name: Verify approved projection, assets, data boundary and bot rollback
+        run: |
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git merge-base --is-ancestor "$BASE" HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          node tests/test_v5_boundary.cjs
+          node tests/test_v5_history_partition.cjs
+          node tests/test_v5_split_proof.cjs
+          node tests/test_flagship_tracks.cjs
+          for file in v5/*.js; do node --check "$file"; done
+          GITHUB_SHA="$(git rev-parse HEAD)" node scripts/v5_verify_candidate.cjs "$RUNNER_TEMP/hs-v5-candidate"
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}

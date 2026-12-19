@@ -31,6 +31,7 @@ console.log('PASS formal notification preserves score, date, source and fail-clo
  const sandbox=vm.createContext({AbortController,AbortSignal,URL,Date,Set,queueMicrotask,Event,
   marketInFlight:null,portfolioRefreshPending:false,quoteSequence:0,historySource:null,
   cache:null,status:null,c4:null,quotes:null,base:'https://example.test/',
+  scheduleRender:require('../portfolio-v3/display-ui.js').frameRefresh({visible:()=>visible,frame:setImmediate,render:()=>renders++}),
   portfolioVisible:()=>visible,render:()=>renders++,
   V:{closeQuotes:()=>{validations++;return new Map();},session:()=>null},
   dispatchEvent:e=>events.push(e.type),$:()=>({}),

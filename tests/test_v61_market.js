@@ -63,7 +63,9 @@ check("三項正式行情資料保留，首頁改以四個決策區塊呈現", (
   const sentiment = html.indexOf('id="homeSentiment"');
   const summary = html.indexOf('class="panel marketPanel"');
   assert.ok(highlights < brief && brief < sentiment && sentiment < summary);
-  assert.doesNotMatch(html + css + quoteUi, /即時行情|即時報價|零延遲/);
+  assert.equal((html.match(/即時行情/g)||[]).length,1);
+  assert.match(html,/slot\?\.display_eligible===true&&Number\.isFinite\(slot\.score\)&&slot\.trading_date===taipeiToday\(\)\?"今日盤中 "[^;]*:"暫無即時行情";/);
+  assert.doesNotMatch((html + css + quoteUi).replace(':"暫無即時行情";',''), /即時行情|即時報價|零延遲/);
 });
 
 check("行情來源有逾時、驗證與失敗保留", () => {
