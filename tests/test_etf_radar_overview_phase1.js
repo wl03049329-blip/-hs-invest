@@ -20,9 +20,34 @@ assert.deepEqual({...context.radarOverviewScoreDelta(0)},{label:"±0.0 正式變
 
 const overview=html.slice(cardStart,cardEnd);
 assert.match(overview,/data-open-radar-detail=/,"whole-card detail navigation remains intact");
-assert.match(overview,/radarLongIdentityRow/);assert.match(overview,/radarLongScoreRow/);assert.match(overview,/radarOverviewFactors/);
-assert.ok(overview.indexOf("52週回檔")<overview.indexOf("週 J 值")&&overview.indexOf("週 J 值")<overview.indexOf("20日急跌因子"),"factor order follows 55/30/15 importance");
-assert.match(overview,/Number\.isFinite\(crash\)\?fmt\(crash\)\+"%":"—"/,"missing Crash renders an em dash without recomputation");
+assert.match(overview,/radarLongIdentityRow/);assert.match(overview,/radarGoldMetrics/);
+assert.match(overview,/data-gold-score[\s\S]*data-gold-dd[\s\S]*radarGoldMeter/);
+const render=html.slice(cardStart,html.indexOf("function radarSingleStrategyHtml",cardStart));
+const model={rows:[]};
+Object.assign(context,{window:{HSFinalCoreProduction:{labelFor:()=>({label:'fixture'})},HSRadarHistory:{scores:()=>model}},
+  finalizedCoreScoreHistoryArtifact:{},isCompletedTradingDate:()=>true,esc:String,formatC4Score:String,formatC4Signed:String,
+  radarOverviewRankBadgeHtml:()=>'',radarGoldMeter:()=>''});
+vm.runInContext(render,context);
+const card=()=>context.longOverviewCardHtml({id:'0050',name:'test'},0);
+assert.match(card(),/data-gold-score>—<.*不以試算填補.*data-gold-dd>—</);
+model.rows=[{value:40,factors:[],time:'2026-12-18'}];
+assert.match(card(),/data-gold-score>40<.*data-gold-dd>—</);
+model.rows[0].factors.push({key:'dd52',raw:-5});
+assert.match(card(),/data-gold-dd>-5\.00%<.*2026-12-18/);
+const definitions=html.slice(html.indexOf("const RADAR_EXPLAIN_FACTOR_DEFINITIONS="),html.indexOf('function radarOfficialFactorPair'));
+vm.runInContext(definitions,context);
+context.isCompletedTradingDate=()=>true;
+context.LONG_TERM_CORE_SCORE_VERSION='FINAL_CORE_WEIGHT_V1';
+const date='2026-12-18',factors=Object.fromEntries(['dd52','weekly_j','crash'].map((k,i)=>[k,{raw:0,score:100,weight:[55,30,15][i],contribution:[55,30,15][i]}]));
+const sample={date,snapshot_type:'FINALIZED_CLOSE',finalized:true,rows:[{symbol:'0050',final_core_score:100,core_score_version:context.LONG_TERM_CORE_SCORE_VERSION,data_as_of:date+'T13:30:00+08:00',factors}]};
+const inspect=()=>context.radarOfficialFactorRecord('0050',sample);
+assert.deepEqual(Array.from(inspect().factors,f=>f.key),['dd52','weekly_j','crash']);
+assert.equal(inspect().complete,true);
+delete factors.crash;
+assert.equal(inspect().complete,false);
+assert.equal(inspect().factors[2].available,false);
+sample.finalized=false;assert.equal(inspect(),null);
+
 assert.doesNotMatch(overview,/歷史觸發約|historicalTriggerText|正式日排名|decision\?\.cta\?\.detail|stage\?\.recommendation/);
 assert.doesNotMatch(overview,/<small>正式訊號<\/small>|<small>當日漲跌<\/small>/);
 assert.match(css,/#radarOverview \.radarLongCard/);assert.match(css,/#radarOverview \.radarOverviewFactors\{grid-template-columns:repeat\(3/);assert.match(css,/#radarOverview \.radarRangeTrack\{height:4px/);

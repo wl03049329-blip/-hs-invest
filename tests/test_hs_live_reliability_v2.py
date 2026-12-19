@@ -110,11 +110,15 @@ print("SOURCE PASS: same-row pz fallback is explicit and auditable")
 workflow = (ROOT / ".github" / "workflows" / "update-market-quotes.yml").read_text(encoding="utf-8")
 assert "group: hs-live-intraday-slot-v4" in workflow
 assert "cancel-in-progress: false" in workflow
-assert "needs: intraday" in workflow
-assert "if: ${{ always() }}" in workflow
+eod = workflow.split("\n  eod:\n", 1)[1].split("\n  official_quote_cache:", 1)[0]
+assert "needs:" not in eod and "intraday" not in eod.split("    steps:", 1)[0]
+assert "    if: github.ref == 'refs/heads/main' && inputs.target_date == ''" in eod
+assert "group: hs-eod-core-history" in eod and "cancel-in-progress: false" in eod
+assert "FINALIZED_CORE_HISTORY_SOURCE_NOT_READY" in eod and "FINAL_DATE_NOT_PUBLISHED" in eod
+assert "node scripts/finalize_core_score_history.js" in eod
 assert "node scripts/finalize_core_score_history.js" in workflow
 assert "HS_INTRADAY_TRIGGER: ${{ github.event_name }}" in workflow
 assert 'cron: "*/5 1 * * 1-5"' in workflow
 assert 'cron: "*/5 2,3,4,5 * * 1-5"' in workflow
 assert 'cron: "0,5,10,15,20,30 6 * * 1-5"' in workflow
-print("EOD PASS: finalizer remains always-run; intraday retries are serialized without cancellation")
+print("EOD PASS: finalizer runs independently on eligible main events; intraday retries are serialized without cancellation")

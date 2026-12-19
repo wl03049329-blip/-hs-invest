@@ -33,6 +33,12 @@ def attempt_rows(store: StateStore) -> list[dict]:
 
 
 class BucketRetryTests(unittest.TestCase):
+    def test_provider_diagnostics(self):
+        from backend.scheduler import quote_faults
+        self.assertEqual(quote_faults("SECONDARY_UNAVAILABLE:0050:HTTP_429,00662:TIMEOUT,00830:secret"), ["0050:HTTP_429","00662:TIMEOUT","00830:OTHER"])
+        self.assertEqual(quote_faults("MIS_FETCH:TimeoutError:secret"), ["MIS_TIMEOUT"])
+        self.assertEqual(quote_faults("unclassified"), [])
+
     def test_a_first_success_locks_bucket_without_republication(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             store, publisher, scorer = StateStore(temporary), Publisher(), Scorer()
@@ -63,6 +69,7 @@ class BucketRetryTests(unittest.TestCase):
             rows = attempt_rows(store)
             self.assertEqual([row["attempt"] for row in rows if row["stage"] == "STARTED" and row["status"] == "STARTED"], [1, 2])
             failed = next(row for row in rows if row["status"] == "FAILED")
+            self.assertEqual(failed["quote_faults"], ["00830:OTHER"])
             self.assertEqual((failed["error_class"], failed["symbol"], failed["dispatch_status"]),
                              ("SECONDARY_UNAVAILABLE", "00830", "NOT_ATTEMPTED"))
             self.assertNotIn("never-log-me", store.attempt_path.read_text(encoding="utf-8"))

@@ -16,6 +16,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Regression contracts and provider evidence
+        run: |
+          set -euo pipefail
+          for suite in etf_radar_overview_phase1 etf_radar_single_leverage_overview etf_radar_ui_phase1 final_eod_readiness hs3_onboarding hs_today_phase3 live_updates mobile_performance phase6b_production v61_market v6_integration railway_artifact_publication_p0; do
+            node "tests/test_$suite.js"
+          done
+          python3 -B tests/test_hs_live_reliability_v2.py
+          PYTHONPATH=. python3 -B tests/test_live_backend_bucket_retry.py
       - name: Verify approved projection, assets, data boundary and bot rollback
         run: |
           test "$(git rev-parse --is-shallow-repository)" = false

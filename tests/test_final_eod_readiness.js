@@ -13,8 +13,22 @@ test('holiday previous FINAL is legitimate',()=>assert.equal(health(input('HOLID
 test('missing official still fails closed rather than merely pending',()=>{const x=input();x.officialRows=[];assert.equal(health(x).level,'ERROR');});
 test('stale/missing live cannot mask pending official',()=>{const x=input();x.dualTrack.items['0050'].live={display_eligible:true,freshness:'FRESH',status:'LIVE_PROJECTED',trading_date:'2026-11-03'};assert.equal(health(x).items[0].status,'今日正式分數待更新');});
 test('repeated readonly readiness never changes prices, scores or input',()=>{const x=input(),before=JSON.stringify(x);assert.equal(health(x).level,health(x).level);assert.equal(JSON.stringify(x),before);});
-test('official source selection, C4 formula/threshold/weights and shared resolver remain byte identical',()=>{for(const f of ['final-core-production.js','buy-point-core.js','canonical-score-resolver.js','scripts/finalize_core_score_history.js','scripts/fetch_official_eod_market.py'])assert.equal(f==='scripts/fetch_official_eod_market.py'?require('./helpers/official_transport_projection.cjs')(fs.readFileSync(f,'utf8')):fs.readFileSync(f,'utf8'),cp.execFileSync('git',['show','4ecfb51:'+f],{maxBuffer:4e6}).toString(),f);});
-test('standalone EOD uses calendar13:30 candidate, same operation date binding and cannot silently pass SOURCE_NOT_READY',()=>{const s=fs.readFileSync('.github/workflows/finalize-core-score-history.yml','utf8');assert.equal((s.match(/scripts.check_completed_market --final-expected-only/g)||[]).length,1);assert(s.includes('HS_FINAL_EXPECTED_DATE'));assert(s.includes('group: hs-eod-core-history'));assert(s.includes('--verify-final'));assert(s.includes('set -o pipefail'));assert(s.includes('timeout --signal=TERM 120s'));assert(s.includes("grep -q 'FINALIZED_CORE_HISTORY_SOURCE_NOT_READY'"));assert(s.includes('exit 1'));assert(s.includes('git add finalized-core-score-snapshots-v1.json'));});
+test('frozen C4 and audited independent recovery sources are byte exact',()=>{
+ const pin=(rev,f)=>cp.execFileSync('git',['show',rev+':'+f],{maxBuffer:4e6}).toString();
+ const fetch='scripts/fetch_official_eod_market.py';
+ for(const f of ['final-core-production.js','buy-point-core.js','canonical-score-resolver.js'])
+   assert.equal(fs.readFileSync(f,'utf8'),pin('4ecfb51d0f8fd0e5708d7dde0ed9cf27c5e6bfa2',f),f);
+ const recovery='13dd2833df576d76a8b5eff3f6ed5b2597cc580a', dated='1566f2af0aee629773544f8bf9c34e5d6e95c35a';
+ const finalizer='scripts/finalize_core_score_history.js';
+ assert.equal(fs.readFileSync(finalizer,'utf8'),pin(recovery,finalizer));
+ const source=fs.readFileSync(fetch,'utf8');
+ assert.equal(source,pin(dated,fetch));
+ const transport=x=>x.slice(x.indexOf('def fetch_bytes('),x.indexOf('def fetch_primary('));
+ assert.equal(require('node:crypto').createHash('sha256').update(transport(source)).digest('hex'),'32e4ec10d1b2a6f07616876d6f9f74e0547179be36792fa44c611660279d6406');
+ assert(source.includes('not any(s["source_date"] == expected for s in states)'));
+ assert(source.includes('if any(not equivalent(ready[0]["items"], s["items"]) for s in ready[1:])'));
+});
+test('standalone EOD uses calendar13:30 candidate, same operation date binding and cannot silently pass SOURCE_NOT_READY',()=>{const s=fs.readFileSync('.github/workflows/finalize-core-score-history.yml','utf8');assert.equal((s.match(/scripts\.check_completed_market --module final --target-date "\$HS_REQUESTED_TARGET"/g)||[]).length,1);assert(s.includes('HS_FINAL_EXPECTED_DATE'));assert(s.includes('group: hs-eod-core-history'));assert(s.includes('--verify-final')&&s.includes('--strict-scope final --target-date "$HS_FINAL_EXPECTED_DATE"')&&s.includes('FINAL_DATE_NOT_PUBLISHED'));assert(s.includes('set -o pipefail'));assert(s.includes('timeout --signal=TERM 120s'));assert(s.includes("grep -q 'FINALIZED_CORE_HISTORY_SOURCE_NOT_READY'"));assert(s.includes('exit 1'));assert(s.includes('git add finalized-core-score-snapshots-v1.json'));});
 test('independent existing watchdog includes after18 retry, no new competing producer',()=>{const s=fs.readFileSync('.github/workflows/completed-market-watchdog.yml','utf8');assert(s.includes('47 0,10,12,14 * * 1-5'));assert(s.includes('scripts.check_completed_market --repair'));});
 test('original scores/home ranking continue reading one canonical artifact, not intraday-as-FINAL',()=>{const take=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));assert.equal(take(html,'function currentDualTrackCoreView(','function currentFormalCoreScoreForSymbol('),take(base,'function currentDualTrackCoreView(','function currentFormalCoreScoreForSymbol('));assert(html.includes('今日正式分數待更新 · 沿用'));});
 console.log(JSON.stringify({pass,fail:0,skip:0}));

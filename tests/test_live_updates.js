@@ -28,7 +28,9 @@ check("首頁 ETF 盤中狀態與正式分數邊界完整", () => {
   assert.match(html, /actualSnapshotTime=radarDisplay\.current/);
   assert.doesNotMatch(html, /actualSnapshotTime=snapshotAsOf\?snapshotSlot\.slice\(-5\):schedule\.current/);
   assert.match(html, /週 KD 依最近完成資料或目前週線試算/);
-  assert.doesNotMatch(production, /即時行情/);
+  assert.equal((html.match(/即時行情/g)||[]).length,1);
+  assert.match(html,/slot\?\.display_eligible===true&&Number\.isFinite\(slot\.score\)&&slot\.trading_date===taipeiToday\(\)\?"今日盤中 "[^;]*:"暫無即時行情";/);
+  assert.doesNotMatch((production).replace(':"暫無即時行情";',''), /即時行情/);
   assert.match(html, /validatedRadarRefresh\(detail\.radarRefresh,quotes\)/);
   assert.match(html, /const verifiedCacheQuote=verifiedRefresh&&LONG_RADAR_SCORED_CODES\.has\(x\.id\)/);
   assert.match(html, /const authorizedFresh=detail\.source==="authorized_proxy"/);
