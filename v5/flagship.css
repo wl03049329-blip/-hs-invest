@@ -1,0 +1,43 @@
+body:has(#opportunity:not([hidden])){--silk:#efd093;--ink:#f6f2ea;--line:#3b362f;background:#0e0e10!important;font-variant-numeric:tabular-nums}
+#opportunity:not([hidden]):not(.tabHidden){display:block!important;max-width:660px;margin:0 auto;padding:14px clamp(12px,4vw,26px) 22px;text-align:left;color:#f6f2ea;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+#opportunity[hidden]{display:none!important}
+#opportunity :is(.vrow,.vhero,.actions,.opts,.vstrip){display:flex;align-items:center;justify-content:space-between;gap:6px}
+#opportunity .note{color:var(--silk);font-size:13px;letter-spacing:.6px;padding:8px 0;border-bottom:1px solid var(--line)}
+#opportunity h2{font:500 22px/1.4 "Times New Roman","Songti TC",serif;color:var(--ink);margin:19px 0 9px}
+#opportunity .vhero{justify-content:flex-start;gap:16px;font-size:13px;color:#bdb9b2}
+#opportunity strong{font:normal clamp(68px,21vw,96px)/1 'Times New Roman',serif;letter-spacing:-3px;color:var(--silk)}
+#opportunity em{font:500 17px/1.8 system-ui;display:block;color:var(--ink)}
+#opportunity em+br{display:none}
+#opportunity p{font:inherit;color:inherit;margin:12px 0}
+#opportunity :is(summary,button,select,input){cursor:pointer;background:none;color:var(--silk);border:0;font:inherit;padding:8px 0;min-height:44px;border-radius:0}
+#opportunity details,#opportunity .vsub,#opportunity .actions{border-top:1px solid var(--line)}
+#opportunity .copy,#opportunity article{padding:14px 12px;background:#1e1d1b;border-radius:12px;font-size:14px}
+#opportunity .vstrip{margin:12px 0;align-items:stretch}
+#opportunity .vstrip button{font-size:13px;flex:1;min-width:0;color:#cfcac2}
+#opportunity .vstrip b{font-size:23px;display:block}
+#opportunity .vstrip small{font-size:12px;display:block;line-height:1.4;overflow-wrap:anywhere;text-wrap:balance}
+#opportunity button[aria-pressed=true]{color:var(--silk);box-shadow:inset 0 -2px var(--silk)}
+#opportunity .actions button{flex:1;font-weight:600}
+#opportunity button:active{background:#39342b}
+#opportunity select{appearance:none;-webkit-appearance:none;color-scheme:dark;background-color:#222!important;color:#f6f2ea!important}
+.hsMenu{display:block!important;text-align:left;padding:18px 16px 12px;background:#171719;color:#f7f2e9;border-radius:16px;margin:10px auto 16px;width:100%;grid-column:1/-1}
+.hsMenu small{color:#e3c787;letter-spacing:2px}.hsMenu h2{font:600 26px/1.4 system-ui!important;margin:4px 0}.hsMenu p,.hsMenu output{font-size:14px;color:#bcbaba}
+.hsMenu>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.hsMenu button{min-height:44px;background:#252526;color:#eed399;border:0;border-radius:9px;font:500 15px system-ui}
+.hsMenu button:active,#opportunity button:active{background:#464030}
+#opportunity .vstrip button[aria-pressed=true]{background:#28241e;border-radius:10px}
+#opportunity .vstrip button{min-height:98px}
+#opportunity .vsub{background:#19201f;border-radius:10px;padding:0 10px;font-size:14px}
+#opportunity .copy{margin-top:12px;border-left:3px solid #cfa660}
+#opportunity .vhero{background:repeating-linear-gradient(90deg,transparent 0 9px,#76633d 9px 10px) bottom left/100% 4px no-repeat;padding-bottom:15px}
+#opportunity label{display:block;margin:10px 0}
+#opportunity button{min-width:44px}
+#opportunity svg{display:block;width:100%;touch-action:pan-y}
+#opportunity :is(input,select){width:100%;background:#222;padding:10px;color:var(--ink);accent-color:var(--silk);font-size:16px}
+#opportunity :is(input,button,summary,select):focus-visible{outline:2px solid #f2d694}
+#opportunity .opts button{flex:1}
+#opportunity,#vbody{scroll-margin-top:94px}
+body:has(#opportunity:not([hidden])) :is(#signals,#portfolio,#sentiment,#moreHub) {--gold:#efd093;color:#f6f2ea;line-height:1.55}
+body:has(#opportunity:not([hidden])) :is(.moreHubCard,.chipPanel,.radarV4Card,.radarLongCard,.hpv3-card){border-radius:16px!important;background:#19191b!important;border-color:#36322b!important;padding:16px!important}
+body:has(#opportunity:not([hidden])) .appNavButton{min-height:46px;padding-bottom:4px}
+@media(prefers-reduced-motion:no-preference){#vbody:not(:empty){animation:hsEnter .16s ease-out}@keyframes hsEnter{from{opacity:.3;transform:translateY(3px)}}}
