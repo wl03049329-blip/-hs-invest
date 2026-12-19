@@ -177,8 +177,50 @@ test("archive append plan blocks gaps/corrections and supports two staggered fee
 
 test("watchdog flags both skipped and failed capture, but accepts the second clean slot", () => {
   const prefix = "twse-close-main-", days = ["2026-11-13",date,"2026-11-17"];
-  assert.deepEqual(missingReceipts(days,[prefix+days[0]+"-ok-18-20",prefix+days[1]],prefix),[date,days[2]]);
-  assert.deepEqual(missingReceipts(days,[prefix+days[0]+"-ok-18-20",prefix+date+"-ok-20-20"],prefix),[days[2]]);
+  assert.deepEqual(missingReceipts(days,[prefix+days[0]+"-ok-18-20",prefix+days[1]],prefix),days);
+  const {sha}=require("../scripts/audit_twse_close_reliability.cjs");
+  const repository={full_name:"wl03049329-blip/-hs-invest"};
+  function fixture(day,h,id,change=()=>{}){
+    const at=m=>day+"T"+h+":"+m+":00Z", slot=h==="10"?"18:20":"20:20";
+    const run={id,run_attempt:1,repository,head_repository:repository,head_branch:"main",head_sha:"a".repeat(40),
+      event:"schedule",path:".github/workflows/audit-twse-close-capture.yml",conclusion:"success",
+      created_at:at(20),run_started_at:at(21),updated_at:at(25)};
+    const body={...receipt(raw("11"),date,null,now()),date:day,slot,collectedAt:at(23),
+      timing:scheduleContext(new Date(at(22)),slot,at(20))};
+    body.symbols=Object.fromEntries(["0050","00757","00830","00935"].map(s=>[s,{...body.symbols["0050"],status:"CANDIDATE_OHLCV"}]));
+    change(body,run);
+    const zip=require("node:child_process").execFileSync(process.env.HS_TWSE_AUDIT_PYTHON||"python3",
+      ["-c","import io,sys,zipfile; b=io.BytesIO(); z=zipfile.ZipFile(b,'w'); z.writestr('receipt.json',sys.stdin.buffer.read()); z.close(); sys.stdout.buffer.write(b.getvalue())"],
+      {input:JSON.stringify(body,null,2)+"\n"});
+    const files={["runs/"+id]:JSON.stringify(run)};
+    const list=["","-ok-"+slot.replace(":","-")].map((suffix,i)=>{
+      const n=id*2+i;files["artifacts/"+n+"/zip"]=zip;
+      return {id:n,name:prefix+day+suffix,workflow_run:run,expired:false,expires_at:"2027-01-01T00:00:00Z",
+        created_at:at(24),digest:"sha256:"+sha(zip)};
+    });
+    return {files,list};
+  }
+  const audit=(...sets)=>missingReceipts(days,sets.flatMap(s=>s.list),prefix,
+    key=>Object.assign({},...sets.map(s=>s.files))[key],Date.parse("2026-11-18T00:00:00Z"));
+  const first=fixture(days[0],"10",1),second=fixture(date,"12",2);
+  assert.deepEqual(audit(first),[date,days[2]]);
+  assert.deepEqual(audit(first,second),[days[2]]);
+  for(const mutate of [b=>b.date=days[0],b=>b.source="wrong",b=>b.sha256="",b=>b.collectedAt=date+"T14:00:00Z",
+    b=>delete b.symbols["0050"],(b,r)=>r.run_attempt++,b=>b.signature="invalid"])
+    assert.deepEqual(audit(fixture(date,"12",2,mutate)),days);
+  for(const mutate of [s=>s.list.shift(),s=>delete s.files["artifacts/5/zip"],s=>s.list[1].expired=true,
+    s=>s.list[0].digest="sha256:"+"0".repeat(64),s=>s.list.forEach(a=>a.name=a.name.replace(date,days[2]))]){
+    const copy={files:{...second.files},list:structuredClone(second.list)};
+    mutate(copy);assert.deepEqual(audit(copy),days);
+  }
+});
+
+test("deduplicated missing receipt stays unhealthy",async()=>{
+  const h=incidentHarness(),report=failure("watchdog",date,"MISSED_CAPTURE_RECEIPT");
+  await h.run(report);
+  assert.equal(await h.run(report),"duplicate");
+  assert.equal(report.healthy,false);
+  assert.equal(h.state().issue.state,"open");
 });
 
 test("receipt has no raw prices and changes are flagged only for affected symbols", () => {
