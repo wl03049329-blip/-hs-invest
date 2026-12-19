@@ -206,14 +206,15 @@ def validate_rows(
 def fetch_live_batch(
     now: datetime,
     *,
-    fetcher: Callable[..., list[dict[str, Any]]] = production_mis.fetch_mis_snapshot,
+    fetcher: Callable[..., list[dict[str, Any]]] | None = None,
     fugle_fetcher: Callable[[str, datetime], FugleObservation] = fetch_fugle_quote,
     clock: Callable[[], datetime] = lambda: datetime.now(TAIPEI),
 ) -> QuoteBatch:
     local_now = now.astimezone(TAIPEI)
     deadline = local_now + timedelta(seconds=25)
     try:
-        result = fetcher(deadline=deadline)
+        result = (production_mis.fetch_mis_snapshot(deadline=deadline, required_only=True)
+                  if fetcher is None else fetcher(deadline=deadline))
     except Exception as exc:  # noqa: BLE001
         raise QuoteUnavailable(f"MIS_FETCH:{type(exc).__name__}:{exc}") from exc
     diagnostics = getattr(result, "diagnostics", None)

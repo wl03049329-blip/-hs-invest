@@ -33,6 +33,31 @@ def attempt_rows(store: StateStore) -> list[dict]:
 
 
 class BucketRetryTests(unittest.TestCase):
+    def test_isolated_live_request_and_strict_failure(self):
+        from backend.live_quotes import fetch_live_batch, production_mis
+        expected = [f"tse_{s}.tw" for s in REQUIRED_SYMBOLS]
+        channels = [f"tse_{i:05d}.tw" for i in range(10000,10398)] + expected
+        with mock.patch.object(production_mis, "tracked_channels", return_value=channels), \
+             mock.patch.object(production_mis, "fetch_mis_batch", side_effect=TimeoutError()) as fetch:
+            with self.assertRaisesRegex(QuoteUnavailable,"TWSE_MIS_INITIAL_TIMEOUT batch=1/1"):
+                fetch_live_batch(NOW)
+            fetch.assert_called_once_with(expected)
+            with self.assertRaisesRegex(TimeoutError,"batch=1/7"):
+                production_mis.fetch_mis_snapshot()
+            self.assertEqual(fetch.call_args.args[0],channels[:60])
+            for invalid in [expected[1:], expected+["otc_0050.tw"],expected+[expected[0]]]:
+                with mock.patch.object(production_mis,"tracked_channels",return_value=invalid):
+                    with self.assertRaisesRegex(QuoteUnavailable,"MIS_REQUIRED_CHANNEL_SET_INVALID"):
+                        fetch_live_batch(NOW)
+            self.assertEqual(fetch.call_count,2)
+            from tests.test_fugle_shadow_adapter_b1 import raw_mis
+            fetch.side_effect = None
+            fetch.return_value = [raw_mis(s,z="100",now=NOW) for s in REQUIRED_SYMBOLS]
+            ready = fetch_live_batch(NOW,clock=lambda:NOW,fugle_fetcher=mock.Mock(side_effect=AssertionError))
+            self.assertEqual(ready.completeness,"5/5")
+            self.assertEqual(set(ready.sources.values()),{"MIS_Z"})
+            self.assertEqual(fetch.call_count,3)
+
     def test_provider_diagnostics(self):
         from backend.scheduler import quote_faults
         self.assertEqual(quote_faults("SECONDARY_UNAVAILABLE:0050:HTTP_429,00662:TIMEOUT,00830:secret"), ["0050:HTTP_429","00662:TIMEOUT","00830:OTHER"])
