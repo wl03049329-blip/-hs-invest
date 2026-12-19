@@ -64,7 +64,15 @@ function inventory(){
      row.sha256=crypto.createHash('sha256').update(bytes).digest('hex');
      const v=JSON.parse(bytes);
      if(kind==='daily')status=v;
-     if(kind==='live'||kind==='final')row.observedProvider=v.snapshots.at(-1)?.source?.provider??null;
+     if(kind==='final')row.observedProvider=v.snapshots.at(-1)?.source?.provider??null;
+     if(kind==='live'){
+       const source=v.snapshots.at(-1)?.source;
+       row.archiveProvider=source?.provider??null;
+       const names=['0050','00662','00757','00830','00935'].map(s=>source?.quote_sources?.[s]);
+       if(!names.every(s=>['MIS_Z','MIS_PZ','FUGLE_LAST_TRADE'].includes(s)))throw Error('SOURCE_UNVERIFIED');
+       row.observedProvider=names.includes('FUGLE_LAST_TRADE')?'TWSE_MIS+FUGLE':'TWSE_MIS';
+       row.tradeFields=[...new Set(names)].sort();
+     }
      if(kind==='ohlcv')row.observedProvider=v.provider;
      if(['index','tmf','cnn'].includes(kind))row.observedProvider=v.source;
      if(kind==='observation')row.observedProvider=new URL(v.sessions.at(-1).source).hostname;
