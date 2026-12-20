@@ -20,7 +20,7 @@ function commit(msg){
 }
 function build(label,deploy,expected){
  const out=path.join(tmp,label);
- exec(process.execPath,'scripts/build_stable_app.cjs',out,'--v5-candidate');
+ exec(process.execPath,'scripts/build_stable_app.cjs',out,...(label==='default'?[]:['--v5-candidate']));
  exec(process.execPath,'tests/test_v5_release.cjs',out);
  const m=JSON.parse(fs.readFileSync(path.join(out,'app-release.json')));
  A.equal(m.deployment_commit,deploy);A.equal(m.commit,expected);
@@ -33,6 +33,10 @@ const file=path.join(cwd,'market-quotes.json'),sentinel='{"TEST_ONLY":true}';
 fs.writeFileSync(file,sentinel);
 const bot=commit('data-only sentinel');A.notEqual(code,bot);
 const after=build('second',bot,code);A.deepEqual(after.assets,base.assets);
+const normal=build('default',bot,code);
+A.deepEqual(normal,after);
+const bytes=dir=>fs.readdirSync(dir,{recursive:true}).filter(n=>fs.statSync(path.join(dir,n)).isFile()).sort().map(n=>[n,fs.readFileSync(path.join(dir,n))]);
+A.deepEqual(bytes(path.join(tmp,'default')),bytes(path.join(tmp,'second')));
 console.log('PASS data-only deployment: code SHA unchanged, deployment SHA advanced, all 101 assets identical, no market payload copied');
 const builder=path.join(cwd,'scripts/build_stable_app.cjs'),prior=fs.readFileSync(builder);
 fs.appendFileSync(builder,'\n// isolated release revision\n');
