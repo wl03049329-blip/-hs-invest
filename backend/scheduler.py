@@ -24,6 +24,23 @@ MAX_BUCKET_ATTEMPTS = 3  # First attempt plus at most two same-bucket retries.
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def quote_faults(message: str) -> list[str]:
+    """Retain bounded provider diagnostics without exception text, prices or secrets."""
+    if message.startswith("MIS_FETCH:"):
+        return ["MIS_TIMEOUT" if message.split(":")[1] in ("TimeoutError", "Timeout") else "MIS_FETCH_FAILED"]
+    if not message.startswith("SECONDARY_UNAVAILABLE:"):
+        return []
+    allowed = {"HTTP_429", "HTTP_401", "HTTP_403", "HTTP_503", "TIMEOUT", "NETWORK_ERROR",
+               "LAST_TRADE_STALE", "LAST_TRADE_MISSING", "MIS_CONTEXT_TIME_INVALID",
+               "MIS_CONTEXT_OHLC_INVALID", "MIS_UNAVAILABLE", "FUGLE_API_KEY_MISSING"}
+    faults = []
+    for entry in message.partition(":")[2].split(","):
+        symbol, _, code = entry.partition(":")
+        if symbol in REQUIRED_SYMBOLS:
+            faults.append(symbol + ":" + (code if code in allowed else "OTHER"))
+    return faults[:len(REQUIRED_SYMBOLS)]
+
+
 def compare_legacy_anchor(snapshot: dict[str, Any], artifact_path: Path = ROOT / "intraday-core-snapshots-v1.json") -> dict[str, Any]:
     """Compare scores only when the old publisher has the identical raw fingerprint."""
     try:
@@ -202,6 +219,7 @@ class ShadowScheduler:
                 })
                 stage = "STARTED"
                 dispatch_status = "NOT_ATTEMPTED"
+                faults: list[str] = []
                 telemetry_available = True
                 def record(status: str, *, error_class: str | None = None, symbol: str | None = None,
                            completeness: str | None = None, result: str | None = None) -> None:
@@ -212,7 +230,7 @@ class ShadowScheduler:
                         self.store.append_attempt({
                             "bucket": run_id, "mode": self.mode, "attempt": attempt,
                             "at": datetime.now(TAIPEI).isoformat(), "stage": stage,
-                            "status": status, "error_class": error_class, "symbol": symbol,
+                            "quote_faults": faults, "status": status, "error_class": error_class, "symbol": symbol,
                             "completeness": completeness, "dispatch_status": dispatch_status,
                             "result": result,
                         })
@@ -311,6 +329,8 @@ class ShadowScheduler:
                     code = str(exc).split(":", 1)[0]
                     error_class = code if re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code) else type(exc).__name__
                     symbol = next((value for value in REQUIRED_SYMBOLS if re.search(rf"(?<!\d){value}(?!\d)", str(exc))), None)
+                    if stage == "QUOTE_FETCH":
+                        faults = quote_faults(str(exc))
                     record("FAILED", error_class=error_class, symbol=symbol,
                            completeness=batch.completeness if batch else "0/5", result="UNAVAILABLE")
                     reason = f"{type(exc).__name__}:{exc}"

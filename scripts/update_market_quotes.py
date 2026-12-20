@@ -394,8 +394,14 @@ def fetch_mis_snapshot(
     sleep_fn=time_module.sleep,
     jitter_fn=lambda: random.uniform(0.0, 0.15),
     retry_delays: tuple[float, ...] = MIS_REQUIRED_RETRY_DELAYS,
+    required_only: bool = False,
 ) -> MisSnapshotRows:
     channels = tracked_channels()
+    if required_only:
+        # A LIVE cycle must not depend on the unrelated portfolio universe.
+        channels = [ch for ch in channels if mis_channel_code(ch) in RADAR_REQUIRED_LIVE_SYMBOLS]
+        if sorted(channels) != sorted(f"tse_{code}.tw" for code in RADAR_REQUIRED_LIVE_SYMBOLS):
+            raise ValueError("MIS_REQUIRED_CHANNEL_SET_INVALID")
     batches = [channels[offset : offset + MIS_BATCH_SIZE] for offset in range(0, len(channels), MIS_BATCH_SIZE)]
     required_codes = set(RADAR_REQUIRED_LIVE_SYMBOLS)
     required_locations: dict[str, dict[str, Any]] = {}

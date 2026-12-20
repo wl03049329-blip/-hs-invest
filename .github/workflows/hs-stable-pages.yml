@@ -273,12 +273,17 @@ jobs:
           node tests/test_lc4_research_integration.js
           node tests/test_lc4_radar_v2.js
       - name: Build exact-commit static release
-        run: node scripts/build_stable_app.cjs "$RUNNER_TEMP/hs-site"
+        run: node scripts/v5_verify_candidate.cjs "$RUNNER_TEMP/hs-site"
       - name: Check deployment scope
         id: scope
         env:
           HS_PUSH_BEFORE: ${{ github.event.before }}
         run: node scripts/stable_pages_push_scope.cjs >> "$GITHUB_OUTPUT"
+      - name: Enforce V5 publication hold before upload
+        if: steps.scope.outputs.deploy == 'true'
+        run: |
+          echo "::error::V5 publication HOLD. Reviewed data rights and release approval required."
+          exit 1
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # official v3
         if: steps.scope.outputs.deploy == 'true'
         with:

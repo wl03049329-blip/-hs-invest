@@ -1,0 +1,15 @@
+'use strict';
+const fs=require('fs'),assert=require('node:assert/strict'),path=require('path');
+const {inspect}=require('../scripts/v5_release_boundary.cjs');
+const d=fs.mkdtempSync(path.join(require('os').tmpdir(),'hs-boundary-'));
+const p={schema:'HS_V5_OFFLINE_REVIEW_1',review:'APPROVED',required:['app'],assets:{app:{permission:'ALLOW',basis:'fixture',sha256:require('crypto').createHash('sha256').update('code').digest('hex')}}};
+const scan=()=>inspect(d,p).ok;
+assert(!scan());
+fs.writeFileSync(path.join(d,'app'),'code');assert(scan());
+p.review='HOLD';assert(!scan());p.review='APPROVED';
+p.assets.app.permission='HOLD';assert(!scan());p.assets.app.permission='ALLOW';
+fs.writeFileSync(path.join(d,'app'),'embedded data');assert(!scan());
+fs.writeFileSync(path.join(d,'app'),'code');
+fs.writeFileSync(path.join(d,'extra'),'unknown');assert(!scan());
+assert.throws(()=>inspect(d,{}));
+console.log('7 checks PASS');

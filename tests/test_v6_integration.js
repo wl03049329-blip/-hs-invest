@@ -23,7 +23,7 @@ check("產品版本由單一 SemVer 來源提供與五個正式分頁", () => {
   assert.match(html, /HS｜ETF股市雷達/);
   assert.match(html, /data-hs-version/);
   assert.match(html, /app-version\.js/);
-  assert.match(fs.readFileSync(path.join(root, "version.json"), "utf8"), /"version"\s*:\s*"3\.9\.5"/);
+  assert.match(fs.readFileSync(path.join(root, "version.json"), "utf8"), /"version"\s*:\s*"4\.1\.0"/);
   assert.match(html, /data-tab="signals"[^>]*>[\s\S]*?<span>ETF雷達<\/span><\/button>/);
   for (const tab of ["today", "signals", "portfolio", "sentiment", "more"]) {
     assert.match(html, new RegExp(`data-tab="${tab}"`));
@@ -65,7 +65,9 @@ check("延遲行情更新、節流、退避與背景頁處理", () => {
   assert.match(html, /visibilitychange/);
   assert.match(html, /liveQuoteInFlight/);
   assert.match(ui, /行情更新失敗，已保留最後資料/);
-  assert.doesNotMatch(html + ui + css, /即時行情/);
+  assert.equal((html.match(/即時行情/g)||[]).length,1);
+  assert.match(html,/slot\?\.display_eligible===true&&Number\.isFinite\(slot\.score\)&&slot\.trading_date===taipeiToday\(\)\?"今日盤中 "[^;]*:"暫無即時行情";/);
+  assert.doesNotMatch((html + ui + css).replace(':"暫無即時行情";',''), /即時行情/);
 });
 
 check("首頁五項情緒精簡卡片可切換籌碼頁", () => {

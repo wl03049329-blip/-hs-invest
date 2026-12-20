@@ -35,12 +35,17 @@ function validatePayload(payload) {
   if (!snapshot || snapshot.status !== "SUCCESS" || snapshot.trading_date !== tradingDate || snapshot.slot !== slot || snapshot.score_version !== corePublisher.SCORE_VERSION) fail("snapshot_mismatch");
   const quoteKeys = Object.keys(quotes || {}).sort();
   if (JSON.stringify(quoteKeys) !== JSON.stringify([...corePublisher.SYMBOLS].sort())) fail("required_quotes_incomplete");
+  if (Object.keys(payload.quote_sources || {}).sort().join() !== quoteKeys.join()) fail("invalid_source_set");
   for (const symbol of corePublisher.SYMBOLS) {
     const quote = quotes[symbol];
     const item = snapshot.items?.[symbol];
     if (quote?.code !== symbol || quote?.date !== tradingDate || !/^\d{2}:\d{2}:\d{2}$/.test(String(quote?.quote_time || ""))) fail(`invalid_quote_${symbol}`);
     if (![quote.price, quote.open, quote.high, quote.low].every(value => finitePositive(value) !== null) || Number(quote.high) < Number(quote.low)) fail(`invalid_ohlc_${symbol}`);
     if (!SOURCES.has(payload.quote_sources?.[symbol]) || quote.quote_source !== payload.quote_sources[symbol]) fail(`invalid_source_${symbol}`);
+    const fugle = quote.quote_source === "FUGLE_LAST_TRADE";
+    const field = fugle ? "lastTrade.price" : quote.quote_source === "MIS_Z" ? "z" : "pz";
+    const endpoint = fugle ? "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote" : "https://mis.twse.com.tw/stock/api/getStockInfo.jsp";
+    if (quote.price_field !== field || quote.source !== endpoint) fail("source_evidence_mismatch_" + symbol);
     if (!item || item.status !== "SUCCESS" || item.score_version !== corePublisher.SCORE_VERSION || !Number.isFinite(Number(item.score))) fail(`invalid_score_${symbol}`);
   }
   const raw = { status: "SUCCESS", items: quotes };
@@ -74,11 +79,15 @@ function publish(payload, files = { quotes: QUOTES, meta: META, scores: SCORES }
   if (rawSnapshots[key] && comparableRaw(rawSnapshots[key]) !== comparableRaw(raw)) fail("same_slot_conflicting_raw_payload");
   const existingScore = (scoreArtifact.snapshots || []).find(row => row.trading_date === payload.trading_date && row.slot === payload.slot && row.status === "SUCCESS");
   if (existingScore && existingScore.source?.input_fingerprint !== payload.input_fingerprint) fail("same_slot_conflicting_score_payload");
+  if (existingScore && corePublisher.SYMBOLS.some(s => existingScore.source?.quote_sources?.[s] !== payload.quote_sources[s])) fail("same_slot_conflicting_source");
   if (existingScore) return { status: "ALREADY_PUBLISHED_IDENTICAL", key };
   rawSnapshots[key] = rawSnapshots[key] || raw;
   const canonicalSnapshot = {
     ...payload.snapshot,
-    source: { ...payload.snapshot.source, trigger_source: "RAILWAY_PRIMARY", quote_sources: payload.quote_sources },
+    // The MIS context supplies OHLC even when Fugle supplies every last trade.
+    source: { ...payload.snapshot.source,
+      provider: Object.values(payload.quote_sources).includes("FUGLE_LAST_TRADE") ? "TWSE_MIS+FUGLE" : "TWSE_MIS",
+      trigger_source: "RAILWAY_PRIMARY", quote_sources: payload.quote_sources },
   };
   const snapshots = [...(scoreArtifact.snapshots || []), canonicalSnapshot]
     .sort((a, b) => `${a.trading_date} ${a.market_as_of || a.slot}`.localeCompare(`${b.trading_date} ${b.market_as_of || b.slot}`)).slice(-500);

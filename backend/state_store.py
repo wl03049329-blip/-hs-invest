@@ -111,7 +111,7 @@ class StateStore:
 
     def append_attempt(self, record: dict[str, Any]) -> None:
         """Persist only scheduler-owned, sanitized attempt fields on the runtime Volume."""
-        fields = ("bucket", "mode", "attempt", "at", "stage", "status", "error_class", "symbol", "completeness", "dispatch_status", "result")
+        fields = ("bucket", "quote_faults", "mode", "attempt", "at", "stage", "status", "error_class", "symbol", "completeness", "dispatch_status", "result")
         safe = {field: record.get(field) for field in fields}
         with self._memory_lock, self.attempt_path.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(safe, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
