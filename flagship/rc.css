@@ -1,0 +1,53 @@
+/* RC1. Do not style the logo or override financial direction colours. */
+#homeEtfBrief #hsDashboardC4Grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+#homeEtfBrief #hsDashboardC4Grid .rcStock{display:flex!important;flex-direction:column!important;gap:10px!important;grid-column:auto!important;grid-row:auto!important;align-items:stretch!important;justify-content:start!important;width:auto!important;min-width:0!important;min-height:0!important;height:auto!important;padding:clamp(10px,3vw,16px)!important;background:#19191b!important;border:1px solid #36342e!important;border-radius:17px!important;box-shadow:none!important;font:14px/1.42 system-ui;font-variant-numeric:tabular-nums;color:#f6f0e3;text-align:left;overflow-wrap:anywhere}
+#homeEtfBrief #hsDashboardC4Grid .rcStock.is-leader{grid-column:1/-1!important;padding:17px!important;background:linear-gradient(116deg,#26241f,#19191b 72%)!important;border-color:#6f5b35!important}
+#hsDashboardC4Grid .rcName{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 7px}
+#hsDashboardC4Grid .rcName span{color:#dcb872;font:500 14px Georgia}
+#hsDashboardC4Grid .rcName b{font-size:19px;letter-spacing:.01em}
+#hsDashboardC4Grid .rcStock small,#hsDashboardC4Grid .rcFoot{color:#c4bfb5;font:13px/1.5 system-ui}
+#hsDashboardC4Grid .rcName small{flex-basis:100%}
+#hsDashboardC4Grid .is-leader .rcName small{flex-basis:auto}
+#hsDashboardC4Grid .rcMain{display:grid;align-items:center;gap:6px;flex:1}
+#hsDashboardC4Grid .is-leader .rcMain{grid-template-columns:40% minmax(0,1fr)}
+#hsDashboardC4Grid .rcMain strong{display:block;color:#f0cf84;font:550 40px/1.14 system-ui;letter-spacing:-.04em}
+#hsDashboardC4Grid .is-leader .rcMain strong{font-size:clamp(50px,15vw,76px)}
+#hsDashboardC4Grid .rcChart svg{display:block;width:100%;height:39px;color:#e6bf70;overflow:visible;margin:4px 0 8px}
+#hsDashboardC4Grid .is-leader .rcChart svg{height:56px}
+#hsDashboardC4Grid .rcChart div,#hsDashboardC4Grid .rcBasis,#hsDashboardC4Grid .rcFoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px}
+#hsDashboardC4Grid .rcChart div,#hsDashboardC4Grid .rcPrior{font-size:12px;color:#d5cfc4}
+#hsDashboardC4Grid .rcBasis{font-size:13px;border-top:1px solid #403c33;padding-top:8px}
+#hsDashboardC4Grid .rcStock span,#hsDashboardC4Grid .rcStock time{word-break:keep-all;overflow-wrap:normal}
+#hsDashboardC4Grid .rcFoot span{overflow-wrap:normal;white-space:normal}
+#hsDashboardC4Grid .rcStock .rcFoot span:nth-child(n+2){white-space:nowrap}
+#hsDashboardC4Grid .rcStock .rcBasis span{display:flex;flex-wrap:wrap;gap:3px}
+#signals .rcCompare p{display:grid;grid-template-columns:1.2fr 1fr 1fr;text-align:right}
+#signals .rcCompare p span:first-child{text-align:left}
+#homeEtfBrief #hsDashboardC4Grid .rcStock .rcName small{line-height:1.45;min-height:1.45em}
+@media(max-width:355px){#homeEtfBrief #hsDashboardC4Grid{gap:6px!important}#homeEtfBrief #hsDashboardC4Grid .rcStock.is-compact{padding:8px!important}#hsDashboardC4Grid .rcChart div{font-size:12px}}
+#homeEtfBrief .hsC4SortTabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#homeEtfBrief .hsC4SortTabs button{padding-inline:2px!important;min-height:44px;font-size:14px!important}
+#hsDashboardC4Grid [data-c4-symbol="009815"]{grid-column:1/-1!important}
+#homeEtfBrief .rcStock:active{opacity:.83}
+@media(prefers-reduced-motion:no-preference){#homeEtfBrief .rcStock{transition:opacity .14s}}
+#moreHub .rcSearch{display:grid;gap:12px;padding:16px 0;font-size:20px}
+#moreHub .rcSearch input{width:100%;min-width:0;padding:13px;background:#1e1e20;border:1px solid #494033;color:#fff;border-radius:12px;font-size:16px}
+#moreHub .moreHubCard[hidden]{display:none!important}
+#moreHub details.moreHubCard{background:#19191b!important;border:0!important;border-radius:0!important;border-bottom:1px solid #3a372f!important;margin:0!important}
+#moreHub details.moreHubCard summary{padding:15px 12px!important}
+#sentiment #chipPageTop{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));padding:6px;gap:5px;position:static!important;background:#161619;border-radius:16px;overflow:visible}
+#sentiment #chipPageTop button{white-space:normal!important;min-height:44px;padding:5px 3px!important;min-width:0!important;width:auto!important;font-size:14px!important}
+#sentiment .chipWide{background:#19191b!important;border:0!important;border-radius:16px!important}
+#portfolio .pv3 .pv3assets{background:#19191b!important;border:1px solid #39352b!important;padding:17px!important;border-radius:18px!important}
+#portfolio .pv3 .pv3hero{font-size:clamp(21px,6vw,36px)!important;letter-spacing:-.03em;line-height:1.35;font-variant-numeric:tabular-nums}
+#portfolio .pv3 .pv3facts{display:grid!important;grid-template-columns:1fr!important;gap:0!important}
+#portfolio .pv3 .pv3facts>div{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:12px 0!important;border-top:1px solid #353531!important;background:none!important}
+#portfolio .pv3 .pv3pnl{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr))!important;gap:9px}
+#signals[data-luxury-gold] .radarModeLauncher{padding:4px!important;background:#171719!important;border-radius:14px!important}
+#signals[data-luxury-gold] .radarModeLauncher button{min-height:44px;border:0!important}
+#signals[data-luxury-gold] .radarLongCard{background:#19191b!important;border:0!important;border-bottom:1px solid #40382b!important;border-radius:0!important}
+#signals[data-luxury-gold] .radarV4Toolbar{backdrop-filter:blur(16px);background:#161618f5!important}
+#signals .rcCompare{font:15px/1.5 system-ui;margin-block:10px;background:#19191b;color:#faf5ea;border-radius:16px;padding:14px}
+.rcCompare summary{cursor:pointer;color:#efcf87}
+.rcCompare button{display:grid;width:100%;grid-template-columns:1.2fr 1fr 1fr;align-items:center;min-height:46px;background:none;border:0;border-top:1px solid #333;color:inherit;text-align:right;font:16px system-ui}
+.rcCompare button b{text-align:left}
