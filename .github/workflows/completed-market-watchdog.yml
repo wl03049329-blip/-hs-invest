@@ -20,6 +20,14 @@ on:
     paths:
       - '.github/workflows/completed-market-watchdog.yml'
       - 'scripts/check_completed_market.py'
+      - 'scripts/operational_alert_policy.cjs'
+      - 'tests/test_operational_alert_policy.cjs'
+      - 'tests/test_noise_v2.py'
+      - 'scripts/update_etf_universe.py'
+      - 'scripts/update_market_quotes.py'
+      - '.github/workflows/update-market-quotes.yml'
+      - '.github/workflows/c4-operations-monitor.yml'
+      - '.github/workflows/update-radar-daily.yml'
       - 'scripts/completed_market_*.py'
       - 'scripts/verify_stable_pages.py'
       - 'scripts/finalize_core_score_history.js'
@@ -60,6 +68,10 @@ jobs:
           python -B -m unittest discover -s tests -p 'test_wait_for_portfolio_pages.py'
           python -B -m unittest discover -s tests -p 'test_futures_source_v2.py'
           node tests/test_completed_market_workflow.js
+          node --test tests/test_operational_alert_policy.cjs
+          python -B -m unittest discover -s tests -p 'test_noise_v2.py'
+          python -B -m unittest discover -s tests -p 'test_etf_universe.py'
+          node tests/test_c4_monitor_workflow.js
           node tests/test_p0_final_diagnostics.cjs
           node tests/test_finalized_core_score_history.js
           node tests/test_radar_daily_workflow.js
@@ -103,6 +115,9 @@ jobs:
       - name: Report incomplete publication (not a trading signal)
         id: incident
         if: always()
+        env:
+          HS_ALERT_MODE: ${{ vars.HS_ALERT_MODE }}
+          HS_ALERT_TRACKER: ${{ vars.HS_EOD_TRACKER }}
         uses: actions/github-script@v7
         with:
           script: |
@@ -119,6 +134,11 @@ jobs:
               core.notice(report.waiting || report.reasons.join(', '), {title:'Completed market publication: waiting'});
               await core.summary.addCodeBlock(JSON.stringify(report,null,2),'json').write();
               return;
+            }
+            if(process.env.HS_ALERT_MODE==='v2'){
+              await core.summary.addCodeBlock(JSON.stringify(report,null,2),'json').write();
+              return require('./scripts/operational_alert_policy.cjs').route({
+                github,context,core,lane:'eod',report,issue:process.env.HS_ALERT_TRACKER});
             }
             const issues=await github.paginate(github.rest.issues.listForRepo,{...context.repo,state:'open',per_page:100});
             const prior=issues.find(i=>!i.pull_request&&i.user?.login==='github-actions[bot]'&&i.body?.startsWith(marker+'\n'));

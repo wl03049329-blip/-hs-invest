@@ -424,6 +424,23 @@ def write_atomic(path: Path, payload: dict[str, Any]) -> None:
     os.replace(temporary, path)
 
 
+def check_removals(previous, items, today):
+    # TPEx 證櫃債字第11500809721號; final trading day 2026-12-17.
+    # https://www.tpex.org.tw/storage/eb_data/11511/11500809721.html
+    present = {x["code"] for x in items}
+    removed = [x for x in previous if x["code"] not in present]
+    if not removed:
+        return
+    if len(removed) == 1 and today >= "2026-12-18":
+        row = removed[0]
+        if tuple(row.get(k) for k in ("code", "name", "exchange", "listed_date")) == (
+            "00986B", "FT金融債10+", "TPEx", "2025-11-12"
+        ):
+            print("REVIEWED_TPEX_TERMINATION 00986B effective=2026-12-18 notice=11500809721")
+            return
+    raise ValueError(f"Official catalog removals require review: {sorted(x['code'] for x in removed)}")
+
+
 def build_universe(now: datetime | None = None) -> dict[str, Any]:
     SOURCE_EVIDENCE.clear()
     now = now or datetime.now(TAIPEI)
@@ -490,9 +507,7 @@ def build_universe(now: datetime | None = None) -> dict[str, Any]:
     validate_items(items)
     if OUTPUT.exists():
         previous = json.loads(OUTPUT.read_text(encoding="utf-8"))
-        removed = {x["code"] for x in previous["items"]} - {x["code"] for x in items}
-        if removed:
-            raise ValueError(f"Official catalog removals require review: {sorted(removed)}")
+        check_removals(previous["items"], items, now.astimezone(TAIPEI).date().isoformat())
     counts = {
         "TWSE": sum(item["exchange"] == "TWSE" for item in items),
         "TPEx": sum(item["exchange"] == "TPEx" for item in items),

@@ -34,6 +34,9 @@ jobs:
         run: python -m scripts.check_c4_operations > "${RUNNER_TEMP}/c4-operations.json"
       - name: Notify operational failure without sending ETF signals
         if: always()
+        env:
+          HS_ALERT_MODE: ${{ vars.HS_ALERT_MODE }}
+          HS_ALERT_TRACKER: ${{ vars.HS_LIVE_TRACKER }}
         uses: actions/github-script@v7
         with:
           script: |
@@ -41,6 +44,11 @@ jobs:
             let report;
             try { report = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/c4-operations.json', 'utf8')); }
             catch { report = {alerts:['MONITOR_EXECUTION_FAILED'],publication_verification:'UNKNOWN'}; }
+            if(process.env.HS_ALERT_MODE==='v2'){
+              await core.summary.addCodeBlock(JSON.stringify(report,null,2),'json').write();
+              return require('./scripts/operational_alert_policy.cjs').route({
+                github,context,core,lane:'live',report,issue:process.env.HS_ALERT_TRACKER});
+            }
             const marker = '<!-- hs-c4-operations-monitor-v1 -->';
             const issues = await github.paginate(github.rest.issues.listForRepo, {...context.repo, state:'open', per_page:100});
             const existing = issues.find(i => !i.pull_request && i.user?.login === 'github-actions[bot]' && i.body?.includes(marker));
