@@ -45,6 +45,27 @@ test("one unresolved incident across source and publication, even beyond 24h",as
   assert.equal(f.comments.length,1);await f.send(eod("PUBLISHED_VERIFIED"),1501);
   assert.equal(f.comments.length,2);assert.match(f.comments[1],/恢復/);
 });
+test("12/22 Pages callback gap: deadline passed, no scheduler evidence, one combined alert",async()=>{
+  const f=fixture(),missing=eod();
+  for(const k of ["daily","00631l","futures"]){
+    Object.assign(missing.modules[k],{trigger_source:"workflow_run",status:"UNVERIFIED"});
+    delete missing.modules[k].recovery;
+  }
+  await f.send(missing);await f.send(missing,15);assert.equal(f.comments.length,0);
+  await f.send(missing,116);await f.send(missing,200);
+  assert.equal(f.comments.length,1);
+  for(const label of ["ETF 日線","00631L","期貨籌碼"])assert.ok(f.comments[0].includes(label));
+  await f.send(eod("PUBLISHED_VERIFIED"),201);
+  await f.send(eod("PUBLISHED_VERIFIED"),202);
+  assert.equal(f.comments.length,2);
+});
+test("a newly requested repair suppresses a racing Pages callback",async()=>{
+  const f=fixture(),callback=eod();delete callback.modules.daily.recovery;
+  callback.modules.daily.trigger_source="workflow_run";
+  await f.send(callback);await f.send(eod("UNVERIFIED","RECOVERY_REQUESTED"),35);
+  await f.send(callback,36);await f.send(eod("PUBLISHED_VERIFIED"),40);
+  assert.equal(f.comments.length,0);
+});
 test("confirmed contract failure escalates immediately, unchanged critical event stays quiet",async()=>{
   const f=fixture("live"),fault={...live(["ARTIFACT_CONTRACT_INVALID"]),publication_verification:"ARTIFACT_CONTRACT_INVALID"};
   await f.send(fault);await f.send(fault,5);await f.send(fault,1441);

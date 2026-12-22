@@ -45,7 +45,11 @@ function signals(lane,r,now){
     const busy=["RUN_STARTED","RUN_CREATED","RECOVERY_REQUESTED","RUN_IN_PROGRESS"].includes(evidence);
     const eligible=pub?!item.publication||item.publication.status==="DEPLOY_FAILED"
       :!busy&&(exhausted||expired);
-    out.push({key:prefix+item.status,level:"P1",eligible});
+    // Pages callbacks attest but cannot dispatch. Two failed post-deadline
+    // attestations a full producer cooldown apart are actionable even if a
+    // scheduled repair was never observed. Do not claim a repair ran.
+    const unattended=!pub&&item.trigger_source==="workflow_run"&&!item.recovery;
+    out.push({key:prefix+item.status,level:"P1",eligible,unattended,busy});
   }
   return out;
 }
@@ -78,7 +82,9 @@ function plan(lane,rows,events,now,run){
     const v=next[e.key]??={};
     if(v.pending)continue;
     if(!v.active)Object.assign(v,{active:true,first:now,run});
-    if(!e.eligible||v.sent!=null&&(!v.restored||now-v.sent<day))continue;
+    if(e.busy){v.busyAt=now;continue;}
+    const stalled=e.unattended&&now-Math.max(v.first,v.busyAt??0)>=1800000;
+    if((!e.eligible&&!stalled)||v.sent!=null&&(!v.restored||now-v.sent<day))continue;
     if(e.level!=="P0"&&(run===v.run||now-v.first<600000))continue;
     v.pending=run;
     messages.push(e.level+" "+e.key);
