@@ -63,7 +63,10 @@ function plan(lane,rows,events,now,run){
     if(e.ok){
       for(const [k,v] of Object.entries(next))if(k.startsWith(e.ok)&&v.active&&!v.pending){
         v.active=false;
-        if(v.sent!=null&&!v.restored){messages.push("恢復 "+k);v.restored=true;}
+        if(v.sent!=null&&!v.restored){
+          if(!messages.some(msg=>msg.startsWith("恢復 "+e.ok)))messages.push("恢復 "+k);
+          v.restored=true;
+        }
       }
       continue;
     }

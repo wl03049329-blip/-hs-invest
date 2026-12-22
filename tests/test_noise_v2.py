@@ -6,6 +6,18 @@ from scripts.update_etf_universe import check_removals
 
 
 class NoiseV2(unittest.TestCase):
+    def test_catalog_transport_only(self):
+        from scripts import update_etf_universe as u
+        with patch.object(u.time,"sleep"), patch.object(u,"_read_once",side_effect=[TimeoutError(),(b"ok","")]) as read:
+            self.assertEqual(u.fetch_bytes(u.TWSE_FUND_URL),(b"ok",""))
+            self.assertEqual(read.call_count,2)
+        for url, error, count in [(u.TPEX_FUND_URL,TimeoutError(),2),(u.FINMIND_URL,TimeoutError(),1),
+                                  (u.TWSE_FUND_URL,u.HTTPError(u.TWSE_FUND_URL,429,"limit",{},None),1)]:
+            with patch.object(u.time,"sleep"), patch.object(u,"_read_once",side_effect=error) as read:
+                with self.assertRaises(type(error)):
+                    u.fetch_bytes(url)
+                self.assertEqual(read.call_count,count)
+
     def test_termination_identity_and_effective_day(self):
         old = dict(code="00986B", name="FT金融債10+", exchange="TPEx", listed_date="2025-11-12")
         check_removals([old], [], "2026-12-18")

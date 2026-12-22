@@ -8,6 +8,8 @@ import json
 import os
 import re
 import tempfile
+import time
+from urllib.error import HTTPError, URLError
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -54,6 +56,24 @@ ISSUER_BRANDS = {
 
 
 def fetch_bytes(url: str, timeout: int = 25) -> tuple[bytes, str]:
+    try:
+        return _read_once(url, timeout)
+    except (TimeoutError, ConnectionError, URLError) as error:
+        # No retries of subscription endpoints, bad schemas, review gates or throttle responses.
+        if url not in (TWSE_FUND_URL, TPEX_FUND_URL, *ISIN_URLS.values()):
+            raise
+        if isinstance(error, HTTPError) and error.code not in (500, 502, 503, 504):
+            raise
+        if isinstance(error, URLError) and not isinstance(error, HTTPError) and not isinstance(
+            error.reason, (TimeoutError, ConnectionError)
+        ):
+            raise
+        print(f"ETF_CATALOG_RETRY_ONCE cause={type(error).__name__}")
+        time.sleep(3)
+        return _read_once(url, timeout)
+
+
+def _read_once(url: str, timeout: int) -> tuple[bytes, str]:
     request = Request(
         url,
         headers={

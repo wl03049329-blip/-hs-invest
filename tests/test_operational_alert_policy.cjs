@@ -54,7 +54,8 @@ test("P0 bypasses P1 cooldown, same P0 suppressed, next trading day independent"
   const f=fixture("live"),stale=live(["NO_VALID_SNAPSHOT_OVER_600S"]),stop=live([...stale.alerts,"SCHEDULER_STOPPED"]);
   await f.send(stale);await f.send(stale,10);await f.send(stop,11);await f.send(stop,12);
   assert.equal(f.comments.length,2);assert.match(f.comments[1],/P0/);
-  await f.send({...stop,trading_date:"2026-12-17"},900);assert.equal(f.comments.length,3);
+  await f.send(live([]),13);assert.equal(f.comments[2].match(/恢復/g).length,1);
+  await f.send({...stop,trading_date:"2026-12-17"},900);assert.equal(f.comments.length,4);
 });
 test("lost response never replays after restart, independent critical incident still sends",async()=>{
   const f=fixture("live"),stale=live(["NO_VALID_SNAPSHOT_OVER_600S"]);await f.send(stale);
