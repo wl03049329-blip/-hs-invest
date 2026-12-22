@@ -49,6 +49,11 @@ async function notify({github,context,core,report}) {
   // Context timestamps/Run IDs do not make a new incident. No issue mutation
   // at all for repeated active reasons; a new trading date remains a new key.
   if(JSON.stringify(incidentKeys(old[report.scope]))===JSON.stringify(incidentKeys(report))) {core.notice(report.healthy?"No active capture incident.":"Known FAIL_CLOSED capture incident; issue unchanged.");return report.healthy?"healthy":"duplicate";}
+  // In quiet mode never start a new email thread or auto-close the historical incident.
+  if(process.env.HS_ALERT_MODE==="v2"&&(!prior||!after.length)){
+    core.notice("Audit evidence retained; no operational notification or automatic closure.");
+    return after.length?"audit-only":"review";
+  }
   if(!after.length){if(prior)await github.rest.issues.update({...context.repo,issue_number:prior.number,state:"closed"});return "recovered";}
   const body=incidentMarker+"\n"+JSON.stringify({reports:next},null,2);
   if(prior)await github.rest.issues.update({...context.repo,issue_number:prior.number,body});

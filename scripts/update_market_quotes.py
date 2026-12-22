@@ -106,15 +106,26 @@ def finite_number(value: Any, *, positive: bool = False) -> float | None:
     return parsed
 
 
-def fetch_official_json(url: str) -> Any:
+def fetch_official_json(url: str, *, tpex_target=None) -> Any:
     """Bounded transport retries; malformed/contradictory data is not repaired."""
     for attempt in range(3):
         try:
-            return fetch_json(url)
+            payload = fetch_json(url)
         except OSError:
             if attempt == 2:
                 raise
             time_module.sleep(2 ** attempt)
+            continue
+        # One dated TPEx reread inside the existing three-attempt transport budget.
+        if (attempt == 0 and url == TPEX_CLOSE_URL and tpex_target and isinstance(payload, list)
+                and payload and all(isinstance(r, dict) for r in payload)):
+            dates = {iso_date(r.get("Date")) for r in payload}
+            if len(dates) == 1 and None not in dates and max(dates) < tpex_target:
+                normalize_close_rows(payload, "TPEx")
+                print(f"TPEX_SOURCE_LAG target={tpex_target} source={max(dates)} retry=1")
+                time_module.sleep(15)
+                continue
+        return payload
 
 
 def iso_date(value: Any) -> str | None:
@@ -1101,7 +1112,7 @@ def write_market_cache(
     write_atomic(META_OUTPUT, meta)
 
 
-def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime, requested_market=None, *, independent=False) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str], dict[str, Any]]:
+def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime, requested_market=None, *, independent=False, target=None) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str], dict[str, Any]]:
     items_by_market: dict[str, list[dict[str, Any]]] = {}
     statuses: dict[str, str] = {}
     previous_dates = existing_quotes.get("official_source_dates") or {}
@@ -1115,7 +1126,8 @@ def fetch_official_rows(existing_quotes: dict[str, Any], now: datetime, requeste
             statuses[market] = "cached_after_error"
             continue
         try:
-            payload = fetch_official_json(url)
+            payload = (fetch_official_json(url, tpex_target=target)
+                       if independent and target and market == "TPEx" else fetch_official_json(url))
             if not isinstance(payload, list):
                 raise ValueError(f"{market} closing source is not an array")
             items_by_market[market] = normalize_close_rows(payload, market)
@@ -1139,7 +1151,7 @@ def refresh_official_close_cache(target=None, requested_market=None) -> None:
     """Refresh portfolio closing quotes independently of the intraday session."""
     now = datetime.now(TAIPEI)
     existing = existing_payload(OUTPUT)
-    markets, statuses, official_fetch = (fetch_official_rows(existing, now, requested_market, independent=True)
+    markets, statuses, official_fetch = (fetch_official_rows(existing, now, requested_market, independent=True, target=target)
                                          if target else fetch_official_rows(existing, now))
     twse_rows = markets.get("TWSE", [])
     twse_report = latest_twse_daily_report(

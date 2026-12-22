@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
-const workflow=fs.readFileSync(".github/workflows/c4-operations-monitor.yml","utf8");
+const workflow=fs.readFileSync(".github/workflows/c4-operations-monitor.yml","utf8").replace(/\r\n/g,"\n");
 const script=workflow.split("          script: |\n")[1].split("\n      - uses:")[0]
   .split("\n").map(line=>line.replace(/^            /,"")).join("\n");
 assert.match(workflow,/if: vars\.HS_OPS_RUNTIME_PROFILE == 'hobby-always-on'/);
