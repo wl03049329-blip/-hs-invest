@@ -32,5 +32,19 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- margin-data.json margin-cost-state.json
-          git diff --cached --quiet || git commit -m "Update margin risk data"
-          git push
+          if git diff --cached --quiet; then
+            echo "Margin cache unchanged; no push required"
+          else
+            test "$?" -eq 1
+            base=$(git rev-parse HEAD)
+            git commit -m "Update margin risk data"
+            if ! git push; then
+              # Retry once only over unrelated, fast-forward upstream changes.
+              git fetch --no-tags origin "$GITHUB_REF"
+              test "$(git rev-parse FETCH_HEAD)" != "$base"
+              git merge-base --is-ancestor "$base" FETCH_HEAD
+              git diff --quiet "$base" FETCH_HEAD -- margin-data.json margin-cost-state.json scripts/update_margin_data.py .github/workflows/update-margin-data.yml
+              git rebase FETCH_HEAD
+              git push
+            fi
+          fi
