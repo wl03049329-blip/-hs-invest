@@ -8,8 +8,8 @@
   "volume_unit": "SHARES",
   "verified": true,
   "requested_start": "2026-09-01",
-  "requested_end": "2026-12-28",
-  "fetched_at": "2026-12-28T20:49:33.253753+00:00",
+  "requested_end": "2026-12-29",
+  "fetched_at": "2026-12-29T17:58:18.251059+00:00",
   "base_source_sha256": "8f7cc946c5a27107c8301b2cc6c7e1aa0f4bf0291403d18f4ff11a74f12f71fe",
   "base_last_date": "2026-09-18",
   "overlap": {
@@ -567,12 +567,21 @@
       "min": 23.55,
       "close": 23.6,
       "Trading_Volume": 13025715
+    },
+    {
+      "date": "2026-12-29",
+      "stock_id": "00662",
+      "open": 23.66,
+      "max": 23.77,
+      "min": 23.66,
+      "close": 23.73,
+      "Trading_Volume": 9169884
     }
   ],
   "dividends": [],
   "action_coverage": {
     "start": "2026-09-01",
-    "end": "2026-12-28"
+    "end": "2026-12-29"
   },
   "evidence": [
     {
@@ -1046,6 +1055,16 @@
       "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
       "fetched_at": "2026-12-28T20:49:22.235471+00:00",
       "sha256": "fc16f91ec96076994dc817bf91cb637a393a8df2690e210cef52fb53ac572bf5"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=20261201&stockNo=00662",
+      "fetched_at": "2026-12-29T17:58:18.251059+00:00",
+      "sha256": "d335cf3fea01188429e70e4ca5e8ca6e466f322356de20d670458306b6d616c4"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
+      "fetched_at": "2026-12-29T17:58:05.752422+00:00",
+      "sha256": "7ab2966fa3757e9552bb8921d158a8bd78b04bf65162f181d50d71c493547d55"
     }
   ],
   "action_evidence": [
@@ -1278,6 +1297,11 @@
       "url": "https://www.twse.com.tw/exchangeReport/TWT49U?response=json&startDate=20261201&endDate=20261228",
       "fetched_at": "2026-12-28T20:49:29.784602+00:00",
       "sha256": "e8093a400b7b5b14464998190990a3a6b2269dda2c2385e4f718d16c0735b28a"
+    },
+    {
+      "url": "https://www.twse.com.tw/exchangeReport/TWT49U?response=json&startDate=20261201&endDate=20261229",
+      "fetched_at": "2026-12-29T17:58:13.395595+00:00",
+      "sha256": "fd4a6915edfd80d65da091b7111715c6aca907219dc766516d1ac9e70da5dac2"
     }
   ],
   "missing_observed_sessions": [],
@@ -1285,7 +1309,7 @@
   "listing_reference": null,
   "incremental_verification": {
     "start": "2026-12-01",
-    "end": "2026-12-28",
+    "end": "2026-12-29",
     "sessions": [
       "2026-12-01",
       "2026-12-02",
@@ -1305,17 +1329,18 @@
       "2026-12-22",
       "2026-12-23",
       "2026-12-24",
-      "2026-12-28"
+      "2026-12-28",
+      "2026-12-29"
     ],
     "provider": "TWSE/STOCK_DAY",
-    "overlap_count": 18,
-    "parent_content_sha256": "e86847ca743f43bb5f9450a51ff5953fcd878cf1ba54448757c3defcc4d42131",
+    "overlap_count": 19,
+    "parent_content_sha256": "27d6a243845de4ee4df040dd089c0c2b8258b5744cd5ef4cf8d52eb2a2ea7a5b",
     "corporate_actions": "VERIFIED",
     "calendar_evidence": [
       {
         "url": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201",
-        "fetched_at": "2026-12-28T20:49:22.235471+00:00",
-        "sha256": "fc16f91ec96076994dc817bf91cb637a393a8df2690e210cef52fb53ac572bf5"
+        "fetched_at": "2026-12-29T17:58:05.752422+00:00",
+        "sha256": "7ab2966fa3757e9552bb8921d158a8bd78b04bf65162f181d50d71c493547d55"
       }
     ]
   },
@@ -1385,5 +1410,5 @@
       }
     ]
   },
-  "content_sha256": "27d6a243845de4ee4df040dd089c0c2b8258b5744cd5ef4cf8d52eb2a2ea7a5b"
+  "content_sha256": "76dfaa0c23d49cc6144f0c26131315b9430cd9e999c271ee86d09a0851514118"
 }
