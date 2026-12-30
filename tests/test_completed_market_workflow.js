@@ -17,7 +17,12 @@ assert(q.includes('timeout --signal=TERM 120s node scripts/finalize_core_score_h
 assert(q.includes("grep -q 'FINALIZED_CORE_HISTORY_SOURCE_NOT_READY'"),'no fake success on source absence');
 assert(cache.includes('python -m scripts.wait_for_portfolio_pages'));
 assert(!cache.includes('gh run watch'),'portfolio must not depend on the Jobs API');
-assert(cache.lastIndexOf('--verify-quotes')>cache.indexOf('python -m scripts.wait_for_portfolio_pages'),'dispatch success cannot replace public quote verification');
+assert.match(cache,/verify_markets\(\)[\s\S]*--strict-scope "\$market"[\s\S]*if ! verify_markets 1; then[\s\S]*python -m scripts.wait_for_portfolio_pages[\s\S]*git merge-base --is-ancestor "\$quote_commit" "\$deployed"[\s\S]*git merge-base --is-ancestor "\$deployed" FETCH_HEAD[\s\S]*git switch --detach "\$deployed"[\s\S]*for attempt in 1 2 3; do[\s\S]*adopt_public_revision && verify_markets 1[\s\S]*test "\$verified" = true/,'one dispatch, bounded readback, strict proof of both files from a trusted deployment');
+const standalone=fs.readFileSync('.github/workflows/finalize-core-score-history.yml','utf8');
+for(const workflow of [standalone,final]){
+  assert.match(workflow,/--verify-final --attempts 1[\s\S]*--strict-scope final --target-date "\$expected_date"[\s\S]*HS_FINAL_ALREADY_PUBLIC=true[\s\S]*if: env.HS_FINAL_ALREADY_PUBLIC != 'true'[\s\S]*fetch_official_eod_market\.py/,'only exact public FINAL may skip production');
+  assert.match(workflow,/FINALIZED_CORE_HISTORY_SOURCE_NOT_READY[\s\S]*exit 1[\s\S]*FINAL_DATE_NOT_PUBLISHED/,'unverified history must still fail');
+}
 assert(cache.includes('python -m scripts.verify_stable_pages'));
 assert(!/gh workflow run.*(?:recovery|packaging)/i.test(q+m));
 assert(m.includes('--repair')&&m.includes("if: github.ref == 'refs/heads/main'"));
@@ -36,7 +41,7 @@ assert(!publication.includes('needs: intraday')&&!publication.includes('needs: e
 assert(!publication.includes('hs-live-intraday-slot-v4'),'Pages waiting must never occupy the LIVE writer mutex');
 assert(!collector.includes('gh run watch'),'source writer releases lock before Pages wait');
 assert(publication.includes('ref: ${{ needs.official_quote_cache.outputs.quote_commit }}'),'attest the collected immutable checkout');
-assert(publication.includes('--verify-quotes --attempts 1'),'no-op collection repairs unpublished quotes');
+assert.match(publication,/--verify-quotes --attempts "\$attempts"[\s\S]*if ! verify_markets 1; then/,'no-op collection strictly attests or repairs unpublished quotes');
 assert(!publication.includes("if: steps.quotes.outputs.changed == 'true'"),'changed=false cannot skip public attestation');
 assert(collector.includes('for attempt in 1 2 3')&&collector.includes('test "$published" = true'),'bounded same-commit push retry still fails closed');
 assert(!/continue-on-error: true/.test(publication+collector),'partial failure cannot be green');

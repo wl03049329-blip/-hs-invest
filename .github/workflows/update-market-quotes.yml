@@ -93,15 +93,25 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull --rebase origin main
+      - name: Check whether immutable FINAL is already public
+        env:
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+        run: |
+          expected_date="$(python -m scripts.check_completed_market --module final)"
+          echo "HS_FINAL_EXPECTED_DATE=$expected_date" >> "$GITHUB_ENV"
+          if python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final --attempts 1 \
+            --strict-scope final --target-date "$expected_date" --data-commit "$(git log -1 --format=%H -- finalized-core-score-snapshots-v1.json)"; then
+            echo "HS_FINAL_ALREADY_PUBLIC=true" >> "$GITHUB_ENV"
+          fi
       - name: Finalize official EOD Core Score history
+        if: env.HS_FINAL_ALREADY_PUBLIC != 'true'
         env:
           TZ: UTC
         run: |
           # Candidate from the official calendar, after13:30 (not18:00 raw K).
           # Only complete official OHLC + matching adjusted history can finalize.
           # Midnight/pre-open still request the previous completed session.
-          expected_date="$(python -m scripts.check_completed_market --module final)"
-          echo "HS_FINAL_EXPECTED_DATE=$expected_date" >> "$GITHUB_ENV"
+          expected_date="$HS_FINAL_EXPECTED_DATE"
           python scripts/fetch_official_eod_market.py \
             --expected-date "$expected_date" \
             --output "${RUNNER_TEMP}/official-eod-market.json"
@@ -124,6 +134,7 @@ jobs:
           fi
           node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync("finalized-core-score-snapshots-v1.json")),d=process.argv[1];if(!p.snapshots.some(s=>s.date===d&&s.finalized===true&&s.snapshot_type==="FINALIZED_CLOSE"))throw Error("FINAL_DATE_NOT_PUBLISHED:"+d)' "$expected_date"
       - name: Commit finalized EOD Core Score history
+        if: env.HS_FINAL_ALREADY_PUBLIC != 'true'
         id: publish
         run: |
           git add finalized-core-score-snapshots-v1.json
@@ -136,6 +147,7 @@ jobs:
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
       - name: Publish verified FINAL even if the unrelated LIVE job fails
+        if: env.HS_FINAL_ALREADY_PUBLIC != 'true'
         env:
           FINAL_CHANGED: ${{ steps.publish.outputs.changed }}
         run: |
@@ -248,14 +260,38 @@ jobs:
           HS_QUOTE_TARGET: ${{ needs.official_quote_cache.outputs.target_date }}
           HS_REQUESTED_MARKET: ${{ inputs.portfolio_market }}
         run: |
-          if ! python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-quotes --attempts 1; then
-            python -m scripts.wait_for_portfolio_pages
-          fi
+          site="https://wl03049329-blip.github.io/-hs-invest/"
+          quote_commit="$(git log -1 --format=%H -- market-quotes.json market-quotes-meta.json)"
           markets=(TWSE TPEx)
           case "$HS_REQUESTED_MARKET" in TWSE|TPEx) markets=("$HS_REQUESTED_MARKET");; esac
-          failed=0
-          for market in "${markets[@]}"; do
-            python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-quotes \
-              --strict-scope "$market" --target-date "$HS_QUOTE_TARGET" --data-commit "$(git rev-parse HEAD)" || failed=1
-          done
-          exit "$failed"
+          verify_markets() {
+            local attempts="$1" failed=0
+            for market in "${markets[@]}"; do
+              python -m scripts.verify_stable_pages --base-url "$site" --verify-quotes --attempts "$attempts" \
+                --strict-scope "$market" --target-date "$HS_QUOTE_TARGET" --data-commit "$quote_commit" || failed=1
+            done
+            return "$failed"
+          }
+          if ! verify_markets 1; then
+            python -m scripts.wait_for_portfolio_pages
+            # Another writer may have advanced main while Pages built. Read
+            # the deployed revision, not the newest (possibly unpublished) HEAD.
+            checkout_commit="$(git rev-parse HEAD)"
+            adopt_public_revision() {
+              local deployed
+              git fetch --no-tags origin refs/heads/main || return 1
+              deployed="$(curl -fsS --max-time 15 --get --data-urlencode "verify=$(date +%s%N)" "${site}app-release.json" | python -c 'import json,sys; print(json.load(sys.stdin)["deployment_commit"])')" || return 1
+              [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] || return 1
+              git merge-base --is-ancestor "$quote_commit" "$deployed" || return 1
+              git merge-base --is-ancestor "$deployed" FETCH_HEAD || return 1
+              git diff --quiet "$checkout_commit" "$deployed" -- scripts/verify_stable_pages.py || return 1
+              git switch --detach "$deployed"
+            }
+            verified=false
+            for attempt in 1 2 3; do
+              if adopt_public_revision && verify_markets 1; then verified=true; break; fi
+              echo "PUBLICATION_READBACK_PENDING attempt=$attempt"
+              if [ "$attempt" -lt 3 ]; then sleep 20; fi
+            done
+            test "$verified" = true
+          fi
