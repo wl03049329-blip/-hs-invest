@@ -47,18 +47,29 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull --rebase origin main
+      - name: Check whether immutable FINAL is already public
+        env:
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+        run: |
+          expected_date="$(python -m scripts.check_completed_market --module final --target-date "$HS_REQUESTED_TARGET")"
+          echo "HS_FINAL_EXPECTED_DATE=$expected_date" >> "$GITHUB_ENV"
+          if python -m scripts.verify_stable_pages --base-url "https://wl03049329-blip.github.io/-hs-invest/" --verify-final --attempts 1 \
+            --strict-scope final --target-date "$expected_date" --data-commit "$(git log -1 --format=%H -- finalized-core-score-snapshots-v1.json)"; then
+            echo "HS_FINAL_ALREADY_PUBLIC=true" >> "$GITHUB_ENV"
+          fi
       - name: Fetch validated official EOD market input
+        if: env.HS_FINAL_ALREADY_PUBLIC != 'true'
         env:
           HS_REQUESTED_TARGET: ${{ inputs.target_date }}
           HS_RECOVERY_ATTEMPT: ${{ inputs.recovery_attempt }}
         run: |
           # Candidate only: the unchanged official OHLC/history proof decides.
-          expected_date="$(python -m scripts.check_completed_market --module final --target-date "$HS_REQUESTED_TARGET")"
-          echo "HS_FINAL_EXPECTED_DATE=$expected_date" >> "$GITHUB_ENV"
+          expected_date="$HS_FINAL_EXPECTED_DATE"
           python scripts/fetch_official_eod_market.py \
             --expected-date "$expected_date" \
             --output "${RUNNER_TEMP}/official-eod-market.json"
       - name: Finalize expected Taipei trading date only
+        if: env.HS_FINAL_ALREADY_PUBLIC != 'true'
         env:
           TZ: UTC
         run: |
@@ -90,6 +101,7 @@ jobs:
           overwrite: false
           retention-days: 3
       - name: Commit finalized EOD history only
+        if: env.HS_FINAL_ALREADY_PUBLIC != 'true'
         id: publish
         run: |
           git add finalized-core-score-snapshots-v1.json
@@ -102,6 +114,7 @@ jobs:
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
       - name: Verify FINAL publication independently of a no-op Git commit
+        if: env.HS_FINAL_ALREADY_PUBLIC != 'true'
         env:
           FINAL_CHANGED: ${{ steps.publish.outputs.changed }}
         run: |
