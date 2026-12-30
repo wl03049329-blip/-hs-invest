@@ -23,8 +23,10 @@ on:
       - 'scripts/completed_market_*.py'
       - 'scripts/verify_stable_pages.py'
       - '.github/workflows/finalize-core-score-history.yml'
+      - '.github/workflows/c4-operations-monitor.yml'
       - 'scripts/operational_alert_policy.cjs'
       - 'tests/test_operational_alert_policy.cjs'
+      - 'tests/test_c4_monitor_workflow.js'
       - 'tests/test_eod_publication_workflow.py'
       - 'scripts/finalize_core_score_history.js'
       - 'tests/test_completed_market.py'
@@ -66,6 +68,7 @@ jobs:
           python -B -m unittest discover -s tests -p 'test_futures_source_v2.py'
           node tests/test_completed_market_workflow.js
           node --test tests/test_operational_alert_policy.cjs
+          node tests/test_c4_monitor_workflow.js
           node tests/test_p0_final_diagnostics.cjs
           node tests/test_finalized_core_score_history.js
           node tests/test_radar_daily_workflow.js

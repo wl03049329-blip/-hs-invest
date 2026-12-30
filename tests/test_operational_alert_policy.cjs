@@ -45,6 +45,16 @@ test("one unresolved incident across source and publication, even beyond 24h",as
   assert.equal(f.comments.length,1);await f.send(eod("PUBLISHED_VERIFIED"),1501);
   assert.equal(f.comments.length,2);assert.match(f.comments[1],/恢復/);
 });
+test("restored P1 with another symptom still shares its 24h cooldown",async()=>{
+  const f=fixture();await f.send(eod());await f.send(eod(),12);
+  await f.send(eod("PUBLISHED_VERIFIED"),13);
+  await f.send(eod("COMMITTED_NOT_PUBLISHED"),24);
+  await f.send(eod("COMMITTED_NOT_PUBLISHED"),35);
+  assert.equal(f.comments.length,2);
+  await f.send(eod("COMMITTED_NOT_PUBLISHED"),1452);
+  await f.send(eod("COMMITTED_NOT_PUBLISHED"),1462);
+  assert.equal(f.comments.length,3);
+});
 test("12/22 Pages callback gap: deadline passed, no scheduler evidence, one combined alert",async()=>{
   const f=fixture(),missing=eod();
   for(const k of ["daily","00631l","futures"]){
@@ -131,13 +141,12 @@ test("public readback lag resolves silently; no rollup of unrelated failures",as
 });
 test("single writer per namespace; daily producer hands off; dedup cannot turn capture green",()=>{
   const wf=n=>fs.readFileSync(".github/workflows/"+n+".yml","utf8");
-  for(const [name,lane] of [["completed-market-watchdog","eod"]]){
+  for(const [name,lane] of [["completed-market-watchdog","eod"],["c4-operations-monitor","live"]]){
     const s=wf(name);assert.match(s,/concurrency:[\s\S]*cancel-in-progress: false/);
     assert.ok(s.includes("lane:'"+lane+"'"));
   }
   assert.match(wf("update-radar-daily"),/gh workflow run completed-market-watchdog.yml/);
   assert.doesNotMatch(wf("audit-twse-close-capture"),/HS_ALERT_MODE|operational_alert_policy/);
-  assert.doesNotMatch(wf("c4-operations-monitor"),/HS_ALERT_MODE|operational_alert_policy/);
   assert.deepEqual(signals("eod",{deferred:true},base),[]);
   assert.throws(()=>plan("live",{"bad":{}},[],base,"1"));
 });

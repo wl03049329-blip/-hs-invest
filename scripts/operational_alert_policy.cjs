@@ -78,7 +78,7 @@ function plan(lane,rows,events,now,run){
     // Source lag -> publication lag is still one unresolved module incident.
     // Never suppress escalation to a new critical fault.
     if(e.level!=="P0"&&Object.entries(next).some(([k,v])=>k.startsWith(scope)&&
-      v.active&&(v.pending||v.sent!=null&&!v.restored)))continue;
+      (v.pending||v.sent!=null&&((v.active&&!v.restored)||now-v.sent<day))))continue;
     const v=next[e.key]??={};
     if(v.pending)continue;
     if(!v.active)Object.assign(v,{active:true,first:now,run});
