@@ -116,6 +116,7 @@ jobs:
           # An unavailable optional history source cannot indefinitely hold EOD.
           set -o pipefail
           timeout --signal=TERM 120s node scripts/finalize_core_score_history.js \
+            --recovery-evidence "${RUNNER_TEMP}/quote-final-evidence.json" \
             --eod "${RUNNER_TEMP}/official-eod-market.json" \
             --expected-date "$expected_date" "${split_args[@]}" | tee "${RUNNER_TEMP}/finalized-core-result.log"
           if grep -q 'FINALIZED_CORE_HISTORY_SOURCE_NOT_READY' "${RUNNER_TEMP}/finalized-core-result.log"; then
@@ -123,6 +124,14 @@ jobs:
             exit 1
           fi
           node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync("finalized-core-score-snapshots-v1.json")),d=process.argv[1];if(!p.snapshots.some(s=>s.date===d&&s.finalized===true&&s.snapshot_type==="FINALIZED_CLOSE"))throw Error("FINAL_DATE_NOT_PUBLISHED:"+d)' "$expected_date"
+      - name: Retain dated FINAL diagnosis only (never authorize dispatch from this workflow)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quote-final-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/quote-final-evidence.json
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Commit finalized EOD Core Score history
         id: publish
         run: |

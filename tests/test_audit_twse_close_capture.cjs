@@ -113,6 +113,21 @@ function incidentHarness(){
   return {run,state:()=>({issue,creates,updates,notices})};
 }
 const failure=(scope,date,code)=>({scope,healthy:false,incidents:[{date,code}]});
+test("quiet audit retains failed evidence without creating a thread or declaring recovery",async()=>{
+  const saved=process.env.HS_ALERT_MODE;
+  const h=incidentHarness(),prior=incidentHarness(),r=failure("watchdog",date,"MISSED_CAPTURE_RECEIPT");
+  try{
+    delete process.env.HS_ALERT_MODE;
+    await prior.run(r);
+    process.env.HS_ALERT_MODE="v2";
+    assert.equal(await h.run(r),"audit-only");assert.equal(h.state().creates,0);
+    assert.equal(await prior.run(r),"duplicate");assert.equal(r.healthy,false);
+    assert.equal(await prior.run({...r,healthy:true,incidents:[]}),"review");
+    assert.equal(prior.state().issue.state,"open");
+  } finally {
+    if(saved===undefined)delete process.env.HS_ALERT_MODE;else process.env.HS_ALERT_MODE=saved;
+  }
+});
 test("same reason has no second issue update/red alert; different date or reason alerts",async()=>{
   const h=incidentHarness(),scope="capture:2026-11-20",r=failure(scope,"2026-11-20","CAPTURE_WINDOW_MISSED");
   assert.equal(await h.run(r),"new");assert.equal(await h.run({...r,timing:{differentRun:true}}),"duplicate");
