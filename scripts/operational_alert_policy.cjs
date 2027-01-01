@@ -65,16 +65,19 @@ function plan(lane,rows,events,now,run){
   }
   for(const e of events){
     if(e.ok){
-      for(const [k,v] of Object.entries(next))if(k.startsWith(e.ok)&&v.active&&!v.pending){
+      for(const [k,v] of Object.entries(next))if(k.slice(10).startsWith(e.ok.slice(10))&&
+          k.slice(0,10)<=e.ok.slice(0,10)&&v.active&&!v.pending){
         v.active=false;
         if(v.sent!=null&&!v.restored){
-          if(!messages.some(msg=>msg.startsWith("恢復 "+e.ok)))messages.push("恢復 "+k);
+          // Verified recovery closes the tracker silently.
           v.restored=true;
         }
       }
       continue;
     }
     const scope=e.key.slice(0,e.key.lastIndexOf("/")+1);
+    if(Object.entries(next).some(([k,v])=>k.slice(10)===e.key.slice(10)&&k!==e.key&&
+        (v.pending||v.active&&v.sent!=null)))continue;
     // Source lag -> publication lag is still one unresolved module incident.
     // Never suppress escalation to a new critical fault.
     if(e.level!=="P0"&&Object.entries(next).some(([k,v])=>k.startsWith(scope)&&

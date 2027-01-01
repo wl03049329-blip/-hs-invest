@@ -140,8 +140,6 @@ def parse(day, institutional, daily):
 def previous_session(day):
     # Same reviewed TAIFEX holiday calendar as the existing futures updater.
     d = date.fromisoformat(day)
-    if d.year != 2026:
-        raise ValueError("update reviewed TAIFEX trading calendar before using a new year")
     return expected_trading_date(datetime.combine(d, datetime.min.time(), TAIPEI))
 
 

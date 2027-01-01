@@ -36,24 +36,24 @@ test("20 repeated failures, restart, exact 24h, confirmed recovery only once",as
   await f.send(eod(),1449);assert.equal(f.comments.length,1);
   await f.send(eod(),1450);assert.equal(f.comments.length,1);
   await f.send(eod("PUBLISHED_VERIFIED"),1451);await f.send(eod("PUBLISHED_VERIFIED"),1452);
-  assert.equal(f.comments.length,2);assert.match(f.comments[1],/恢復/);
-  await f.send(eod(),1453);await f.send(eod(),1464);assert.equal(f.comments.length,3);
+  assert.equal(f.comments.length,1);
+  await f.send(eod(),1453);await f.send(eod(),1464);assert.equal(f.comments.length,2);
 });
 test("one unresolved incident across source and publication, even beyond 24h",async()=>{
   const f=fixture();await f.send(eod());await f.send(eod(),12);
   await f.send(eod("COMMITTED_NOT_PUBLISHED"),30);await f.send(eod("COMMITTED_NOT_PUBLISHED"),1500);
   assert.equal(f.comments.length,1);await f.send(eod("PUBLISHED_VERIFIED"),1501);
-  assert.equal(f.comments.length,2);assert.match(f.comments[1],/恢復/);
+  assert.equal(f.comments.length,1);
 });
 test("restored P1 with another symptom still shares its 24h cooldown",async()=>{
   const f=fixture();await f.send(eod());await f.send(eod(),12);
   await f.send(eod("PUBLISHED_VERIFIED"),13);
   await f.send(eod("COMMITTED_NOT_PUBLISHED"),24);
   await f.send(eod("COMMITTED_NOT_PUBLISHED"),35);
-  assert.equal(f.comments.length,2);
+  assert.equal(f.comments.length,1);
   await f.send(eod("COMMITTED_NOT_PUBLISHED"),1452);
   await f.send(eod("COMMITTED_NOT_PUBLISHED"),1462);
-  assert.equal(f.comments.length,3);
+  assert.equal(f.comments.length,2);
 });
 test("12/22 Pages callback gap: deadline passed, no scheduler evidence, one combined alert",async()=>{
   const f=fixture(),missing=eod();
@@ -67,7 +67,7 @@ test("12/22 Pages callback gap: deadline passed, no scheduler evidence, one comb
   for(const label of ["ETF 日線","00631L","期貨籌碼"])assert.ok(f.comments[0].includes(label));
   await f.send(eod("PUBLISHED_VERIFIED"),201);
   await f.send(eod("PUBLISHED_VERIFIED"),202);
-  assert.equal(f.comments.length,2);
+  assert.equal(f.comments.length,1);
 });
 test("a newly requested repair suppresses a racing Pages callback",async()=>{
   const f=fixture(),callback=eod();delete callback.modules.daily.recovery;
@@ -85,8 +85,9 @@ test("P0 bypasses P1 cooldown, same P0 suppressed, next trading day independent"
   const f=fixture("live"),stale=live(["NO_VALID_SNAPSHOT_OVER_600S"]),stop=live([...stale.alerts,"SCHEDULER_STOPPED"]);
   await f.send(stale);await f.send(stale,10);await f.send(stop,11);await f.send(stop,12);
   assert.equal(f.comments.length,2);assert.match(f.comments[1],/P0/);
-  await f.send(live([]),13);assert.equal(f.comments[2].match(/恢復/g).length,1);
-  await f.send({...stop,trading_date:"2026-12-17"},900);assert.equal(f.comments.length,4);
+  await f.send(live([]),13);assert.equal(f.comments.length,2);
+  await f.send({...stop,trading_date:"2026-12-17"},900);assert.equal(f.comments.length,3);
+  await f.send({...stop,trading_date:"2026-12-18"},2500);assert.equal(f.comments.length,3);
 });
 test("lost response never replays after restart, independent critical incident still sends",async()=>{
   const f=fixture("live"),stale=live(["NO_VALID_SNAPSHOT_OVER_600S"]);await f.send(stale);
@@ -112,10 +113,12 @@ test("serialized overlapping runs reload durable state; different modules batch;
   assert.match(f.comments[0],/C4 收盤/);assert.match(f.comments[0],/ETF 日線/);
   const restarted=fixture();restarted.i.body=f.i.body;
   await restarted.send(eod(),12);
-  assert.equal(restarted.comments.length,1);assert.match(restarted.comments[0],/恢復.*C4 收盤/);
-  assert.doesNotMatch(restarted.comments[0],/ETF 日線/);
+  assert.equal(restarted.comments.length,0);
+  const rows=JSON.parse(restarted.i.body.split("\n")[2]);
+  assert.equal(rows[d+"/final/UNVERIFIED"].active,false);
+  assert.equal(rows[d+"/daily/UNVERIFIED"].active,true);
   await restarted.send(both,13);await restarted.send(both,30);
-  assert.equal(restarted.comments.length,1);
+  assert.equal(restarted.comments.length,0);
 });
 test("no alert for isolated timeout, no false recovery on unknown publication or off session",async()=>{
   const f=fixture("live");
@@ -126,7 +129,7 @@ test("no alert for isolated timeout, no false recovery on unknown publication or
   await f.send(live(["NO_VALID_SNAPSHOT_OVER_600S"]),4);
   await f.send(live(["NO_VALID_SNAPSHOT_OVER_600S"]),16);
   assert.equal(f.comments.length,1);
-  await f.send(live([]),17);assert.equal(f.comments.length,2);
+  await f.send(live([]),17);assert.equal(f.comments.length,1);
 });
 test("tracker unavailable fails visibly, never posts without persisted reservation",async()=>{
   const f=fixture("live");f.i.state="closed";
