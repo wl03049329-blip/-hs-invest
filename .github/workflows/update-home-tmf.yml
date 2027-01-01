@@ -1,8 +1,14 @@
 name: Update official home TMF snapshot
+run-name: ${{ inputs.recovery_attempt && format('HS recover {0} {1}', inputs.target_date, inputs.recovery_attempt) || 'Update home tmf' }}
 on:
   schedule:
     - cron: "45 8,11 * * 1-5"
   workflow_dispatch:
+    inputs:
+      target_date:
+        type: string
+      recovery_attempt:
+        type: string
   pull_request:
     paths:
       - .github/workflows/update-home-tmf.yml
@@ -31,7 +37,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - run: python3 -B scripts/update_home_tmf.py
+      - name: Verify session and update tmf
+        env:
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+        run: |
+          target=$(python3 -m scripts.check_completed_market --module tmf --target-date "$HS_REQUESTED_TARGET")
+          if [[ -n "$HS_REQUESTED_TARGET" ]] && node -e 'const x=require("./home-tmf-net.json");process.exitCode=Number(!(x.trade_date===process.env.HS_REQUESTED_TARGET && require("./home-tmf-core").valid(x)))'; then
+            echo "RECOVERY_ALREADY_VERIFIED $target"
+          else
+            python3 -B scripts/update_home_tmf.py --date "$target"
+          fi
       - run: node --test tests/test_home_tmf.js
       - name: Publish verified TMF display snapshot only
         run: |

@@ -1,9 +1,15 @@
 name: Update official home TAIEX close
+run-name: ${{ inputs.recovery_attempt && format('HS recover {0} {1}', inputs.target_date, inputs.recovery_attempt) || 'Update home taiex' }}
 on:
   schedule:
     - cron: "50 8 * * 1-5"
     - cron: "20 11 * * 1-5"
   workflow_dispatch:
+    inputs:
+      target_date:
+        type: string
+      recovery_attempt:
+        type: string
 permissions:
   contents: write
 concurrency:
@@ -17,7 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - run: node --test tests/test_home_taiex.js
-      - run: node scripts/update_home_taiex.cjs
+      - name: Verify session and update taiex
+        env:
+          HS_REQUESTED_TARGET: ${{ inputs.target_date }}
+        run: node scripts/update_home_taiex.cjs
       - name: Publish verified TAIEX display snapshot only
         run: |
           git config user.name "github-actions[bot]"

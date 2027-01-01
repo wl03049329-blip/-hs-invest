@@ -4,7 +4,7 @@
 const assert=require("node:assert/strict");
 const {createHash}=require("node:crypto");
 const day=86400000;
-const modules=["daily","final","portfolio-twse","portfolio-tpex","00631l","futures"];
+const modules=["daily","final","portfolio-twse","portfolio-tpex","00631l","futures","taiex","tmf"];
 const date=d=>/^20\d\d-\d\d-\d\d$/.test(d)&&new Date(d).toISOString().slice(0,10)===d;
 const digest=s=>createHash("sha256").update(s).digest("hex");
 function signals(lane,r,now){
@@ -80,7 +80,7 @@ function plan(lane,rows,events,now,run){
         (v.pending||v.active&&v.sent!=null)))continue;
     // Source lag -> publication lag is still one unresolved module incident.
     // Never suppress escalation to a new critical fault.
-    if(e.level!=="P0"&&Object.entries(next).some(([k,v])=>k.startsWith(scope)&&
+    if(e.level!=="P0"&&Object.entries(next).some(([k,v])=>k.slice(10).startsWith(scope.slice(10))&&
       (v.pending||v.sent!=null&&((v.active&&!v.restored)||now-v.sent<day))))continue;
     const v=next[e.key]??={};
     if(v.pending)continue;
@@ -125,7 +125,7 @@ async function route({github,context,core,lane,report,issue,now=Date.now()}){
   if(!messages.length)return;
   assert.deepEqual(await read(),next);
   const labels={daily:"ETF 日線",final:"C4 收盤","portfolio-twse":"上市持股報價",
-    "portfolio-tpex":"上櫃持股報價","00631l":"00631L 歸檔",futures:"期貨籌碼",live:"盤中行情"};
+    "portfolio-tpex":"上櫃持股報價","00631l":"00631L 歸檔",futures:"期貨籌碼",live:"盤中行情",taiex:"加權指數",tmf:"微台散戶"};
   const reasons={INVALID:"盤中封存資料契約不符",STALE:"超過有效時間",STOPPED:"排程停止且無有效快照",
     UNVERIFIED:"到期後仍無法核實",COMMITTED_NOT_PUBLISHED:"已提交但公開站尚未核實"};
   const lines=messages.map(msg=>{

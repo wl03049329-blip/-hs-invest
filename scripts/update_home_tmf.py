@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import re
+import random
 import socket
 import sys
 import time
@@ -184,7 +185,7 @@ def fetch(kind, day):
                   file=sys.stderr, flush=True)
             if attempt == len(FETCH_BACKOFF_SECONDS):
                 raise
-            time.sleep(FETCH_BACKOFF_SECONDS[attempt])
+            time.sleep(FETCH_BACKOFF_SECONDS[attempt] + random.uniform(0, 0.5))
 
 
 def main():

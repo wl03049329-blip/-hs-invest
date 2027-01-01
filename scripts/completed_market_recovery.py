@@ -10,7 +10,7 @@ import subprocess
 from zipfile import BadZipFile, ZipFile
 
 from scripts.completed_market_target import MODULES
-from scripts.verify_stable_pages import verify, target_matches
+from scripts.verify_stable_pages import verify, target_matches, HOME
 from scripts.update_radar_daily import TZ
 
 ROUTES = {
@@ -20,6 +20,8 @@ ROUTES = {
     "portfolio-tpex": ("update-market-quotes.yml", "target_date", {"portfolio_market": "TPEx"}),
     "00631l": ("audit-twse-close-capture.yml", "archive_target_date", {"archive_00631l": "true"}),
     "futures": ("update-futures-position.yml", "target_date", {}),
+    "taiex": ("update-home-taiex.yml", "target_date", {}),
+    "tmf": ("update-home-tmf.yml", "target_date", {}),
 }
 CAP = 2
 COOLDOWN = dt.timedelta(minutes=30)
@@ -215,12 +217,13 @@ def attestation(root, site, module, target, archive_check=None, verifier=verify)
         except (ValueError, subprocess.SubprocessError):
             return {"status": "UNVERIFIED"}
     scope = {"portfolio-twse": "TWSE", "portfolio-tpex": "TPEx"}.get(module, module)
-    data_path = {"final": "finalized-core-score-snapshots-v1.json", "daily": "data/radar-history/status-v1.json",
+    data_path = {**HOME, "final": "finalized-core-score-snapshots-v1.json", "daily": "data/radar-history/status-v1.json",
                  "futures": "futures-position.json", "TWSE": "market-quotes.json", "TPEx": "market-quotes.json"}[scope]
     try:
         payload = json.loads((Path(root) / data_path).read_text(encoding="utf-8"))
         if not target_matches(scope, target, {data_path: payload}):
-            existing = (payload.get("data_date") if scope == "futures" else
+            existing = (payload.get("trade_date") if scope in HOME else
+                        payload.get("data_date") if scope == "futures" else
                         payload.get("expected_completed_bar") if scope == "daily" else
                         payload.get("official_close_cache", {}).get("official_source_dates", {}).get(scope)
                         if scope in {"TWSE", "TPEx"} else

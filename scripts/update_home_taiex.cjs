@@ -51,9 +51,13 @@ function buildSnapshot(reports, retrievedAt, updatedAt = retrievedAt) {
 async function run() {
   const target = require("node:child_process").execFileSync(
     process.platform === "win32" ? "python" : "python3",
-    ["-m","scripts.check_completed_market","--module","final"],
+    ["-m","scripts.check_completed_market","--module","taiex","--target-date",process.env.HS_REQUESTED_TARGET||""],
     {cwd:path.dirname(__dirname),encoding:"utf8"}).trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) fail("UNVERIFIED_SESSION");
+  if(process.env.HS_REQUESTED_TARGET && fs.existsSync(file)){
+    const saved=JSON.parse(fs.readFileSync(file,"utf8"));
+    if(saved.trade_date===target && core.valid(saved)) return console.log("RECOVERY_ALREADY_VERIFIED",target);
+  }
   const now = new Date(target + "T00:00:00Z");
   const currentMonth = now.toISOString().slice(0,7);
   const previousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth()-1, 1)).toISOString().slice(0,7);

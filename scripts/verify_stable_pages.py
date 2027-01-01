@@ -12,7 +12,20 @@ import time
 from urllib.request import urlopen
 
 
+HOME = {"taiex": "home-taiex.json", "tmf": "home-tmf-net.json"}
+
+
 def target_matches(scope, target, payloads):
+    if scope in HOME:
+        data = payloads[HOME[scope]]
+        if not isinstance(data, dict) or data.get("trade_date") != target:
+            return False
+        # Reuse the actual application contract including provenance and arithmetic.
+        return subprocess.run(["node", "-e",
+            "const v=require('./home-'+process.argv[1]+'-core.js');"
+            "if(!v.valid(JSON.parse(require('node:fs').readFileSync(0,'utf8'))))process.exitCode=1",
+            scope], input=json.dumps(data), text=True, timeout=10,
+            cwd=pathlib.Path(__file__).resolve().parents[1], check=False).returncode == 0
     if scope == "final":
         snapshots = payloads["finalized-core-score-snapshots-v1.json"]["snapshots"]
         if not snapshots or snapshots[-1].get("date") != target:
@@ -52,7 +65,10 @@ def verify(root, base_url, attempts=6, delay=20, fetcher=urlopen, run_reader=Non
     root = pathlib.Path(root)
     if verify_final and verify_quotes:
         raise ValueError('PUBLICATION_SCOPE_CONFLICT')
-    if scope == "futures":
+    if scope in HOME:
+        name = HOME[scope]
+        expected = {name: json.loads((root / name).read_text(encoding="utf-8"))}
+    elif scope == "futures":
         expected = {"futures-position.json": json.loads((root / "futures-position.json").read_text(encoding="utf-8"))}
     elif verify_quotes:
         # Independent official quote publication must attest its own two files,

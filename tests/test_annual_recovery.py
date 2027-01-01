@@ -1,10 +1,63 @@
 import unittest
+import json
+import re
+from pathlib import Path
+from datetime import timedelta
+from scripts.completed_market_recovery import ROUTES, recover, eligible
+from scripts.verify_stable_pages import HOME, target_matches
+from scripts.completed_market_target import MODULES
 from unittest.mock import patch
 from datetime import datetime
 from scripts import update_futures_position as fp
 
 
 class AnnualRecovery(unittest.TestCase):
+    def test_publication_contract(self):
+        self.assertEqual(set(MODULES), set(ROUTES))
+        for module, name in HOME.items():
+            data = json.loads(Path(name).read_text(encoding="utf8"))
+            day = data["trade_date"]
+            self.assertTrue(target_matches(module, day, {name:data}))
+            self.assertFalse(target_matches(module, "2000-01-01", {name:data}))
+            self.assertFalse(target_matches(module, day, {name:dict(data,validation="PENDING")}))
+
+    def test_bounded_dispatch(self):
+        now = datetime(2027,1,4,20,47,tzinfo=fp.TAIPEI)
+        day = now.date().isoformat()
+        for module in HOME:
+            workflow = ROUTES[module][0]
+            spec = (Path(".github/workflows") / workflow).read_text(encoding="utf8")
+            for token in ("inputs.target_date","inputs.recovery_attempt","HS recover {0} {1}", "cancel-in-progress: false","git pull --rebase"):
+                self.assertIn(token, spec)
+            rows, calls = [], []
+            def check():
+                return recover("repo",module,day,now,allow=True,read=lambda *_:rows,
+                               send=lambda *a:calls.append(a))["status"]
+            self.assertEqual(check(),"RECOVERY_REQUESTED")
+            self.assertEqual(calls[-1][2],dict(target_date=day,recovery_attempt="1"))
+            row=dict(head_branch="main",path=".github/workflows/"+workflow, event="workflow_dispatch",
+                     display_title="HS recover "+day+" 1",status="queued",created_at=now.isoformat(),id=1)
+            rows.append(row)
+            self.assertEqual(check(),"RUN_IN_PROGRESS")
+            row.update(status="completed",conclusion="failure")
+            self.assertEqual(check(),"BOUNDED_COOLDOWN")
+            row.update(created_at=(now-timedelta(minutes=31)).isoformat())
+            self.assertEqual(check(),"RECOVERY_REQUESTED")
+            rows.append(dict(row,id=2,display_title="HS recover "+day+" 2"))
+            self.assertEqual(check(),"RECOVERY_LIMIT")
+            self.assertEqual(len(calls),2)
+            self.assertFalse(eligible(day,now+timedelta(hours=17),now))
+
+    def test_review_new_schedules(self):
+        reviewed = set("""00631l-forward-shadow audit-twse-close-capture completed-market-watchdog
+            c4-operations-monitor finalize-core-score-history intraday-scheduler-watchdog lc4-research-daily
+            update-cnn-fear-greed update-commodity-quotes update-etf-universe update-futures-position
+            update-home-tmf update-home-taiex update-margin-data update-etf-valuation update-market-events
+            update-market-quotes update-official-margin-balance update-radar-daily update-trump-news""".split())
+        for path in Path(".github/workflows").glob("*.y*ml"):
+            if re.search(r"\bcron\s*:",path.read_text(encoding="utf8")):
+                self.assertIn(path.stem,reviewed,"Review budget, deadlines, alert owner and dedup before scheduling")
+
     def test_sessions(self):
         for stamp, target in [
             ("2027-01-01T16:00", "2026-12-31"),

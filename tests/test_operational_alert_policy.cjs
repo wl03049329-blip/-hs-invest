@@ -2,7 +2,7 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs");
 const {signals,plan,route,encode}=require("../scripts/operational_alert_policy.cjs");
 const d="2026-12-16",base=Date.parse(d+"T19:00:00+08:00"),minute=60000;
-const modules=["final","daily","portfolio-twse","portfolio-tpex","00631l","futures"];
+const modules=["final","daily","portfolio-twse","portfolio-tpex","00631l","futures","taiex","tmf"];
 function eod(status="UNVERIFIED",recovery="RECOVERY_LIMIT"){
   const rows=Object.fromEntries(modules.map(module=>[module,{module,target_trading_date:d,
     expected_deadline:d+"T18:15:00+08:00",status:"PUBLISHED_VERIFIED"}]));
@@ -30,7 +30,23 @@ test("only after deadline and exhausted; same run replays cannot confirm",async(
     await f.send(eod("UNVERIFIED",s),12+index);
   assert.equal(f.comments.length,0);await f.send(eod(),31);assert.equal(f.comments.length,1);
 });
-test("20 repeated failures, restart, exact 24h, confirmed recovery only once",async()=>{
+test("home outages: first miss silent, one combined alert, next date and phase dedup, silent recovery",async()=>{
+  const f=fixture(),missing=eod("PUBLISHED_VERIFIED");
+  missing.healthy=false;
+  for(const key of ["tmf","taiex"])Object.assign(missing.modules[key],{status:"UNVERIFIED",recovery:{status:"RECOVERY_LIMIT"}});
+  await f.send(missing);
+  assert.equal(f.comments.length,0);
+  for(let t=10;t<110;t++)await f.send(missing,t);
+  assert.equal(f.comments.length,1);
+  assert.match(f.comments[0],/加權指數/);assert.match(f.comments[0],/微台散戶/);
+  const later=x=>JSON.parse(JSON.stringify(x).replaceAll(d,"2026-12-17"));
+  missing.modules.tmf.status="COMMITTED_NOT_PUBLISHED";
+  await f.send(later(missing),1500);await f.send(later(missing),1520);
+  await f.send(later(eod("PUBLISHED_VERIFIED")),1530);
+  assert.equal(f.comments.length,1);
+  assert.ok(Object.values(JSON.parse(f.i.body.split("\n")[2])).every(v=>!v.active));
+});
+test("20 repeated failures, restart, exact 24h, confirmed recovery silent",async()=>{
   const f=fixture();await f.send(eod());await f.send(eod(),10);
   for(let n=1;n<=20;n++)await f.send(eod(),10+n);
   await f.send(eod(),1449);assert.equal(f.comments.length,1);
