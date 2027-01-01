@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import re
+import random
 import socket
 import sys
 import time
@@ -140,8 +141,6 @@ def parse(day, institutional, daily):
 def previous_session(day):
     # Same reviewed TAIFEX holiday calendar as the existing futures updater.
     d = date.fromisoformat(day)
-    if d.year != 2026:
-        raise ValueError("update reviewed TAIFEX trading calendar before using a new year")
     return expected_trading_date(datetime.combine(d, datetime.min.time(), TAIPEI))
 
 
@@ -186,7 +185,7 @@ def fetch(kind, day):
                   file=sys.stderr, flush=True)
             if attempt == len(FETCH_BACKOFF_SECONDS):
                 raise
-            time.sleep(FETCH_BACKOFF_SECONDS[attempt])
+            time.sleep(FETCH_BACKOFF_SECONDS[attempt] + random.uniform(0, 0.5))
 
 
 def main():

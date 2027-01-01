@@ -18,6 +18,9 @@ on:
         type: string
   pull_request:
     paths:
+      - '.github/workflows/*.yml'
+      - '.github/workflows/*.yaml'
+      - 'tests/test_annual_recovery.py'
       - '.github/workflows/completed-market-watchdog.yml'
       - 'scripts/check_completed_market.py'
       - 'scripts/completed_market_*.py'
@@ -59,6 +62,7 @@ jobs:
           persist-credentials: false
       - run: |
           python -B -m unittest discover -s tests -p 'test_completed_market.py'
+          python -B -m unittest discover -s tests -p 'test_annual_recovery.py'
           python -B -m unittest discover -s tests -p 'test_p0_completed_market.py'
           python -B -m unittest discover -s tests -p 'test_completed_market_wake.py'
           python -B -m unittest discover -s tests -p 'test_completed_market_hardening.py'

@@ -27,6 +27,7 @@ class TmfTransport(unittest.TestCase):
         stack = self.enterContext(ExitStack())
         opened = stack.enter_context(patch.object(tmf.urllib.request, "urlopen", side_effect=sequence))
         sleeps = stack.enter_context(patch.object(tmf.time, "sleep"))
+        stack.enter_context(patch.object(tmf.random, "uniform", return_value=0))
         logs = stack.enter_context(patch.object(tmf.sys, "stderr", new_callable=io.StringIO))
         return opened, sleeps, logs
 

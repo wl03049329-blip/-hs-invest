@@ -49,17 +49,36 @@ function buildSnapshot(reports, retrievedAt, updatedAt = retrievedAt) {
   return snapshot;
 }
 async function run() {
-  const now = new Date(Date.now() + 8 * 3600000);
+  const target = require("node:child_process").execFileSync(
+    process.platform === "win32" ? "python" : "python3",
+    ["-m","scripts.check_completed_market","--module","taiex","--target-date",process.env.HS_REQUESTED_TARGET||""],
+    {cwd:path.dirname(__dirname),encoding:"utf8"}).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) fail("UNVERIFIED_SESSION");
+  if(process.env.HS_REQUESTED_TARGET && fs.existsSync(file)){
+    const saved=JSON.parse(fs.readFileSync(file,"utf8"));
+    if(saved.trade_date===target && core.valid(saved)) return console.log("RECOVERY_ALREADY_VERIFIED",target);
+  }
+  const now = new Date(target + "T00:00:00Z");
   const currentMonth = now.toISOString().slice(0,7);
   const previousMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth()-1, 1)).toISOString().slice(0,7);
   async function get(month) {
-    const response = await fetch(core.reportUrl(month), {signal: AbortSignal.timeout(15000), redirect: "error"});
-    if (!response.ok) fail("TWSE_HTTP_" + response.status);
-    return {month, bytes: Buffer.from(await response.arrayBuffer())};
+    for (let n=0;;n++) {
+      try {
+        const response = await fetch(core.reportUrl(month), {signal: AbortSignal.timeout(15000), redirect: "error"});
+        if (!response.ok) fail("TWSE_HTTP_" + response.status);
+        return {month, bytes: Buffer.from(await response.arrayBuffer())};
+      } catch (err) {
+        if (n>=2 || !(err.name==="TimeoutError" || /^TWSE_HTTP_(429|50[0234])$/.test(err.message) ||
+            ["ECONNRESET","ETIMEDOUT","EAI_AGAIN"].includes(err.cause?.code))) throw err;
+        console.warn("TWSE_RETRY",month,n+1,err.message);
+        await new Promise(done=>setTimeout(done,1000*2**n+Math.random()*500));
+      }
+    }
   }
   const reports = [await get(currentMonth)];
   if (parseReport(reports[0].bytes, currentMonth).length < 2) reports.unshift(await get(previousMonth));
   const snapshot = buildSnapshot(reports, new Date().toISOString());
+  if (snapshot.trade_date !== target) fail(snapshot.trade_date < target ? "SOURCE_NOT_READY" : "UNEXPECTED_SOURCE_DATE");
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   if (old && !core.valid(old)) fail("INVALID_EXISTING_CACHE");
   if (old?.trade_date === snapshot.trade_date &&
