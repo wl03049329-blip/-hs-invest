@@ -705,6 +705,7 @@ footer{text-align:center;color:var(--muted);padding:28px 0 8px}
   </section>
 
   <section id="moreHub" class="moreHub tabHidden" data-tab-section="more" aria-label="HS 方法與設定中心">
+    <label class="rcSearch">工具與說明<input id="rcFind" type="search" placeholder="搜尋說明，例如：備份、來源、評分"></label>
     <button type="button" class="lc4r-entry" data-lc4-research-open>00631L 研究雷達 ›</button>
     <details id="hsMethodologyGuide" class="moreHubCard"><summary><span>買點評分方法</span><small>FINAL_CORE_WEIGHT_V1</small></summary><p>長期核心正式分數只使用週 J 低檔 30%、52 週高點回檔 55%、20 日急跌 15%。三項缺一即不評分，不以其他因子補權重；週乖離、市場恐慌與估值只作輔助資訊。波段與槓桿模型維持既有引擎。</p></details>
     <details class="moreHubCard"><summary><span>資料來源與使用說明</span><small>盤中試算、盤後資料與估值代理</small></summary><p>盤中價格可能延遲；週 KD、融資、法人、期貨籌碼與估值各自標示資料日期。缺少資料不以 0 代替。</p></details>
@@ -739,6 +740,7 @@ footer{text-align:center;color:var(--muted);padding:28px 0 8px}
   </details>
 
   <section id="signals" class="section tabHidden" data-tab-section="signals" data-luxury-gold>
+    <details class="rcCompare"><summary>五檔速覽　正式與盤中</summary><p><span>代號</span><span>正式</span><span>盤中預估</span></p><div id="rcQuotes"></div></details>
     <header class="radarPageHeader" aria-labelledby="radarPageTitle">
       <h2 id="radarPageTitle">ETF 雷達</h2>
       <div class="radarUpdateStrip radarPageUpdate"><span id="radarOverviewCurrent">資料更新｜—</span><span id="radarOverviewNext">下次更新｜—</span></div>
@@ -1143,6 +1145,8 @@ footer{text-align:center;color:var(--muted);padding:28px 0 8px}
   </article>
 </div>
 
+<link rel="stylesheet" href="flagship/rc.css">
+<script src="flagship/rc.js"></script>
 <script src="vendor/lightweight-charts/lightweight-charts.standalone.production.js"></script>
 <script src="c4-display.js?v=20261015-c4-one-decimal-v1"></script>
 <script src="radar-history-core.js?v=20261014-history-selection-v1"></script>
@@ -3504,6 +3508,7 @@ function sortDecisionCenterC4Rows(rows,mode=homeC4SortMode){
 function decisionCenterC4Cards(officialRows,longs,dualTrack){
   const ranked=sortDecisionCenterC4Rows(decisionCenterC4Rows(officialRows,longs,dualTrack)),marketState=decisionCenterEffectiveMarketState(dualTrack),premarket=marketState==="PREMARKET",renderState=currentFrontendLiveRenderState(dualTrack),emptyMessage=window.HSLiveDiagnostics?.messageFor(renderState)||"盤中資料同步中";
   const cards=ranked.map((row,index)=>{
+    if(window.HSRC1) return window.HSRC1.card(row,index,dualTrack,marketState,emptyMessage,window.HSFinalCoreProduction.LABELS);
     const high=row.series.length?Math.max(...row.series.map(point=>point.rawScore)):null,low=row.series.length?Math.min(...row.series.map(point=>point.rawScore)):null,distance=Number.isFinite(row.next?.distance)?homeC4DisplayNumber(row.next.distance):"—",delta=Number.isFinite(row.delta)?`${row.delta>0?"+":""}${homeC4DisplayNumber(row.delta)}`:"—",deltaTone=Number.isFinite(row.delta)?row.delta>0?"up":row.delta<0?"down":"neutral":"neutral",status=row.score===null?"UNAVAILABLE":row.useLive?"LIVE":"FINAL",displayStatus=status==="UNAVAILABLE"?"資料不可用":!row.useLive&&premarket?"前日 FINAL":status,trackStarted=row.series.length>0&&row.trajectoryDate===dualTrack?.target_date;
     const trackMetrics=trackStarted?`<div><dt>盤中高</dt><dd>${homeC4DisplayNumber(high)}</dd></div><div><dt>盤中低</dt><dd>${homeC4DisplayNumber(low)}</dd></div>`:`<div class="hsC4TrackPending"><dt>盤中狀態</dt><dd>${esc(emptyMessage)}</dd></div>`;
     const trajectory=trackStarted?homeC4Sparkline(row.series,row.symbol,emptyMessage,row.trajectoryDate):premarket&&row.previousSession?homeC4PreviousSessionPanel(row.previousSession):homeC4Sparkline([],row.symbol,row.unavailableReason||emptyMessage);

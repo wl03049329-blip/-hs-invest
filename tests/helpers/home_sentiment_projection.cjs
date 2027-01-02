@@ -5,6 +5,7 @@
 const assert=require('assert/strict'),cp=require('child_process'),crypto=require('crypto');
 module.exports=function(source){
  source=source.replace(/\r\n/g,'\n'); // Match Git's canonical text on Windows checkouts.
+ if(source.includes('flagship/rc.')||source.includes('window.HSRC1')||source.includes('id="rcQuotes"')||source.includes('id="rcFind"'))source=require('./rc2_projection.cjs')(source);
  if(source.includes('data-luxury-gold'))source=require('./radar_gold_projection.cjs')(source);
  // Remove only the two reviewed CNN history presentation additions; the
  // original full-file byte comparisons still seal all other inline code.

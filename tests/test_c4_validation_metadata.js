@@ -42,7 +42,14 @@ assert.doesNotMatch(html,/function watchValidationStatus\(|function watchValidat
 const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{innerHTML:"",textContent:"",classList:{add(){}},setAttribute(){},focus(){},querySelector(){return null}});return nodes.get(id)};
 const watchlist=[{id:"00635U",name:"黃金ETF"},{id:"2330",name:"台積電"}];
 const context={window:{HSC4ValidationMetadata:validation},HSFinalCoreProduction:core,currentFormalCoreScoreForSymbol:()=>({available:true,score:39.4,display_score:39,trading_date:"2026-09-24"}),watchlist,watchDiagnosticState:new Map(),$:node,esc:value=>String(value??""),fmt:value=>String(value),signed:value=>String(value),watchDirectionIcon:()=>"→",watchMetric:()=>"—",watchDiagnosticSection:(title)=>`<section>${title}</section>`,adHocReasonText:()=>"歷史行情不足，尚無法完整計算 C4。",lastWatchDiagnosticTrigger:null};
+context.stockCatalog=watchlist.slice();
+// This fixture exercises unavailable formal data: no official factors either.
+context.radarOfficialFactorPair=id=>{
+  assert.equal(context.currentFormalCoreScoreForSymbol(id).available,false);
+  return {current:null,previous:null};
+};
 vm.createContext(require("./c4-display-context")(context));
+vm.runInContext(source("catalogItem","hydratedItem"),context);
 vm.runInContext(source("watchUnavailableState","adHocComponentRow")+"\n"+source("adHocComponentRow","renderWatchAdHocResult")+"\n"+blocks.join("\n"),context);
 const score=(ticker)=>({available:true,ticker,name:ticker,score:23.4,displayScore:23,tier:"一般持有",scoreAsOf:"2026-09-24",components:{}});
 const diagnostic={price:100,changeValue:null,changePct:null,trend:null,pullback:null,weekly:null,rs:null,recovery:null,dataAsOf:"2026-09-24"};
